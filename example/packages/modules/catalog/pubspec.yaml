@@ -11,18 +11,18 @@ dependencies:
   injectable: ^3.0.0
   auto_route: ^11.1.0
   gx_runtime:
-    path: "../../../../packages/gx_runtime"
+    path: "../../../../packages/runtime/gx_runtime"
   gx_annotations:
-    path: "../../../../packages/gx_annotations"
+    path: "../../../../packages/runtime/gx_annotations"
   example_contracts:
     path: ../../gx_contracts
   gx_core:
-    path: ../../../../packages/gx_core
+    path: ../../../../packages/runtime/gx_core
   gx_routing:
-    path: ../../../../packages/gx_routing
+    path: ../../../../packages/runtime/gx_routing
 dev_dependencies:
   build_runner: ^2.16.0
   injectable_generator: ^3.1.4
   auto_route_generator: ^10.7.0
   gx_builder:
-    path: "../../../../packages/gx_builder"
+    path: "../../../../packages/builders/gx_builder"

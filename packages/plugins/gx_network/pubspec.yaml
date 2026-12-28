@@ -1,0 +1,14 @@
+name: gx_network
+description: Optional Dio networking, token injection and normalized request failures for GX Flutter apps.
+version: 0.2.0
+publish_to: none
+topics:
+  - dio
+  - networking
+  - http
+environment:
+  sdk: ^3.12.0
+dependencies:
+  dio: ^5.9.2
+dev_dependencies:
+  test: ^1.25.0

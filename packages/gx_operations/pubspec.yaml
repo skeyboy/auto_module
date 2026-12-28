@@ -1,8 +1,0 @@
-name: gx_operations
-description: Filesystem rollback and serialized project watching for the GX CLI.
-version: 0.2.0
-publish_to: none
-environment:
-  sdk: ^3.12.0
-dev_dependencies:
-  test: ^1.29.0

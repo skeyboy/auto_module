@@ -1,0 +1,10 @@
+name: gx_core
+description: Shared application failures, authentication token contracts and paginated results for modular Dart apps.
+version: 0.2.0
+publish_to: none
+topics:
+  - dart
+  - pagination
+  - error-handling
+environment:
+  sdk: ^3.12.0

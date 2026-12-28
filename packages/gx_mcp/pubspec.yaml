@@ -1,9 +1,0 @@
-name: gx_mcp
-version: 0.2.0
-publish_to: none
-environment:
-  sdk: ^3.12.0
-dependencies:
-  dart_mcp: ^0.5.2
-  gx_cli:
-    path: ../gx_cli

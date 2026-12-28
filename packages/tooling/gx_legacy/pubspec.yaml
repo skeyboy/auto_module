@@ -1,0 +1,16 @@
+name: gx_legacy
+description: Analyzer-based migration planning and guarded route wrappers for existing Flutter applications.
+version: 0.2.0
+publish_to: none
+topics:
+  - migration
+  - analyzer
+  - routing
+environment:
+  sdk: ^3.12.0
+dependencies:
+  analyzer: ^12.1.0
+  path: ^1.9.1
+  yaml: ^3.1.3
+dev_dependencies:
+  test: ^1.29.0

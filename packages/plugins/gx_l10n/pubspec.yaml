@@ -1,0 +1,17 @@
+name: gx_l10n
+description: Optional Flutter localization delegates and live locale switching for GX applications.
+version: 0.2.0
+publish_to: none
+topics:
+  - flutter
+  - localization
+  - internationalization
+environment:
+  sdk: ^3.12.0
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.14.0

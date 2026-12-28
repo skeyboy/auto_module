@@ -1,0 +1,26 @@
+name: gx_cli
+description: Command-line scaffolding, migration and code generation for single and workspace Flutter apps.
+version: 0.2.0
+publish_to: none
+topics:
+  - cli
+  - flutter
+  - scaffolding
+  - code-generation
+environment:
+  sdk: ^3.12.0
+executables:
+  gx:
+dependencies:
+  args: ^2.7.0
+  path: ^1.9.1
+  yaml: ^3.1.3
+  yaml_edit: ^2.2.3
+  gx_legacy:
+    path: ../gx_legacy
+  gx_operations:
+    path: ../gx_operations
+  gx_database_tools:
+    path: ../gx_database_tools
+dev_dependencies:
+  test: ^1.29.0

@@ -1,0 +1,4 @@
+## 0.2.0
+
+- Restore changed, deleted and newly created entries after a failed operation.
+- Debounce source changes, drain builds on SIGINT and allow output-only rollback during watch.

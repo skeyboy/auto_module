@@ -1,0 +1,17 @@
+name: gx_state
+description: Optional Riverpod container integration for Flutter applications built with GX.
+version: 0.2.0
+publish_to: none
+topics:
+  - flutter
+  - riverpod
+  - state-management
+environment:
+  sdk: ^3.12.0
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^3.0.3

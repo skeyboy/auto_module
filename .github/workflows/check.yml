@@ -1,0 +1,23 @@
+name: GX checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: ./tool/bootstrap.sh
+      - run: dart analyze tool/release.dart
+      - run: ./tool/release.sh
+      - name: Analyze packages and test CLI
+        run: |
+          for manifest in packages/*/*/pubspec.yaml; do
+            (cd "${manifest%/pubspec.yaml}" && dart analyze)
+          done
+          (cd packages/tooling/gx_cli && dart test)
+      - run: ./example/check.sh

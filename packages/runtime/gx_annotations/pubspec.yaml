@@ -1,0 +1,12 @@
+name: gx_annotations
+description: Typed route and action annotations for Flutter feature modules using GX code generation.
+version: 0.2.0
+publish_to: none
+topics:
+  - annotations
+  - code-generation
+  - routing
+environment:
+  sdk: ^3.12.0
+dev_dependencies:
+  test: ^1.31.0

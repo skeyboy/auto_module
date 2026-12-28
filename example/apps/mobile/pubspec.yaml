@@ -18,17 +18,17 @@ dependencies:
     sdk: flutter
   get_it: ^9.2.1
   gx_core:
-    path: ../../../packages/gx_core
+    path: ../../../packages/runtime/gx_core
   gx_l10n:
-    path: ../../../packages/gx_l10n
+    path: ../../../packages/plugins/gx_l10n
   gx_network:
-    path: ../../../packages/gx_network
+    path: ../../../packages/plugins/gx_network
   gx_routing:
-    path: ../../../packages/gx_routing
+    path: ../../../packages/runtime/gx_routing
   gx_runtime:
-    path: ../../../packages/gx_runtime
+    path: ../../../packages/runtime/gx_runtime
   gx_state:
-    path: ../../../packages/gx_state
+    path: ../../../packages/plugins/gx_state
   injectable: ^3.0.0
   material_ui: ^1.1.0
 

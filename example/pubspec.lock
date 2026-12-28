@@ -291,56 +291,56 @@ packages:
   gx_annotations:
     dependency: transitive
     description:
-      path: "../packages/gx_annotations"
+      path: "../packages/runtime/gx_annotations"
       relative: true
     source: path
     version: "0.2.0"
   gx_builder:
     dependency: transitive
     description:
-      path: "../packages/gx_builder"
+      path: "../packages/builders/gx_builder"
       relative: true
     source: path
     version: "0.2.0"
   gx_core:
     dependency: transitive
     description:
-      path: "../packages/gx_core"
+      path: "../packages/runtime/gx_core"
       relative: true
     source: path
     version: "0.2.0"
   gx_l10n:
     dependency: transitive
     description:
-      path: "../packages/gx_l10n"
+      path: "../packages/plugins/gx_l10n"
       relative: true
     source: path
     version: "0.2.0"
   gx_network:
     dependency: transitive
     description:
-      path: "../packages/gx_network"
+      path: "../packages/plugins/gx_network"
       relative: true
     source: path
     version: "0.2.0"
   gx_routing:
     dependency: transitive
     description:
-      path: "../packages/gx_routing"
+      path: "../packages/runtime/gx_routing"
       relative: true
     source: path
     version: "0.2.0"
   gx_runtime:
     dependency: transitive
     description:
-      path: "../packages/gx_runtime"
+      path: "../packages/runtime/gx_runtime"
       relative: true
     source: path
     version: "0.2.0"
   gx_state:
     dependency: transitive
     description:
-      path: "../packages/gx_state"
+      path: "../packages/plugins/gx_state"
       relative: true
     source: path
     version: "0.2.0"

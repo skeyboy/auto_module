@@ -1,0 +1,20 @@
+name: gx_routing
+description: Flutter AutoRoute integration with guarded tabs, session lifecycle and post-login navigation for GX.
+version: 0.2.0
+publish_to: none
+topics:
+  - flutter
+  - navigation
+  - auto-route
+environment:
+  sdk: ^3.12.0
+dependencies:
+  flutter:
+    sdk: flutter
+  auto_route: ^11.1.0
+  material_ui: ^1.1.0
+  gx_runtime:
+    path: ../gx_runtime
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

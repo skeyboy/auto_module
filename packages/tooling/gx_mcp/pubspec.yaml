@@ -1,0 +1,16 @@
+name: gx_mcp
+description: A stdio Model Context Protocol server for discovering and managing GX Flutter modules.
+version: 0.2.0
+publish_to: none
+topics:
+  - mcp
+  - cli
+  - developer-tools
+environment:
+  sdk: ^3.12.0
+executables:
+  gx-mcp: server
+dependencies:
+  dart_mcp: ^0.5.2
+  gx_cli:
+    path: ../gx_cli

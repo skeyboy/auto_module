@@ -23,7 +23,7 @@ SDK 与框架一致。缓存完整时可以 `./tool/bootstrap.sh --offline` 和 
 | 返回 → 账户 → 授予管理员权限 | 回到首页，身份更新 | `packages/modules/profile/lib/pages/profile_account.dart` |
 | 打开 #73，模拟审批 | 来源为 url，审批通过；无实际写操作 | `packages/modules/profile/lib/actions/profile_approve.dart` |
 | 访客点账户，取消登录，再点 #73 登录 | 只恢复 #73，不应跳到上次取消的账户页 | `apps/desktop/test/session_test.dart` |
-| 退出登录或模拟过期 | 返回公开首页，重新打开订单需要登录 | `apps/mobile/test/orders_test.dart`、`../packages/gx_routing/lib/src/router.dart` |
+| 退出登录或模拟过期 | 返回公开首页，重新打开订单需要登录 | `apps/mobile/test/orders_test.dart`、`../packages/runtime/gx_routing/lib/src/router.dart` |
 
 登录页由 `--login` 声明，订单由 `--guard signed_in` 保护，审批使用 `--guard role_admin`。手机使用底部导航、桌面用侧栏。URL 按钮调用内部 pushPath，不等于测试原生系统的 App Links。network、l10n、state 插件已安装，示例不请求网络；中文业务文案直接写在页面中。
 

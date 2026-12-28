@@ -20,6 +20,10 @@ dependencies:
     path: ../../../../packages/runtime/gx_core
   gx_routing:
     path: ../../../../packages/runtime/gx_routing
+  gx_state:
+    path: ../../../../packages/plugins/gx_state
+  gx_l10n:
+    path: ../../../../packages/plugins/gx_l10n
 dev_dependencies:
   build_runner: ^2.16.0
   injectable_generator: ^3.1.4

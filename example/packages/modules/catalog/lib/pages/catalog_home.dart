@@ -1,4 +1,5 @@
 import 'package:get_it/get_it.dart';
+import '../widgets/refresh_panel.dart';
 import 'package:gx_routing/gx_routing.dart';
 import 'package:example_contracts/example_contracts.dart';
 import 'package:material_ui/material_ui.dart';
@@ -54,6 +55,7 @@ class CatalogHomePage extends StatelessWidget {
                   ),
                 ),
               ),
+              if (session.signedIn && session.pendingAction != null) const RefreshPanel(),
               const SizedBox(height: 24),
               Text('选择导航方式', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 8),

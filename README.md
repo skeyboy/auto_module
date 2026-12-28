@@ -4,13 +4,13 @@ Flutter 模块化工程基座。`gx create` 和 `gx migrate` 都会配置 **get_
 
 ## 包结构与发布
 
-[13 个包的分组与依赖方向](packages/README.md) · [GitHub / pub.dev 发布及旧项目升级](docs/05-publishing.md)
+[框架审核](docs/06-framework-review.md) · [15 个包的分组与依赖方向](packages/README.md) · [GitHub / pub.dev 发布及旧项目升级](docs/05-publishing.md)
 
 `tooling/` 仅供开发工具使用；`runtime/` 为项目默认依赖；`builders/` 为开发依赖；`plugins/` 按需安装。执行 `./tool/release.sh` 查看发布预检和依赖顺序。
 
 ## 可运行示例
 
-[订单实验室](example/README.md) 使用 CLI 创建的双端 Workspace，包含跨模块导航、登录回跳、角色审批和会话过期。首次运行 `./tool/bootstrap.sh`，随后 `./example/check.sh` 可重新生成并验证两端。
+[订单实验室](example/README.md) 使用 CLI 创建的双端 Workspace，包含跨模块筛选、登录回跳、角色审批、只读操作确认、模块状态隔离和语言切换，并提供契约错误与启动回滚测试。首次运行 `./tool/bootstrap.sh`，随后 `./example/check.sh` 可重新生成并验证两端。
 
 ## 0.2.0 新增
 

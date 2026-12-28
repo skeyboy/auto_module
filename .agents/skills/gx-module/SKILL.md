@@ -11,3 +11,10 @@ description: 在 auto_module 生成的 Flutter 项目中添加模块、页面、
 ## 0.2.0
 
 跨模块使用生成的 `<name>_contracts` 接口和 GetIt，不导入其他业务模块实现。使用 `--tab 标签` 时确保同端至少两个 Tab 且首个公开；用 `--login` 指定唯一登录页，按业务选择 signed_in、role_x 或 permission_x。确认登录成功再更新 GxSession；测试登录取消、注销、撤权和仅一次回跳。不要自动重放写操作。
+
+## 参数、Guard 与状态
+
+- `gx add page shop.filter --query page:int=1 --query 'tags:List<String>?' --separator 'tags=|'`。枚举在页面源码定义，参数名和 @QueryParam 一致。对比缺省、错误类型、非法枚举、重复键及两种导航方式。路径必须必填且非空，列表只放 query；不把任意对象塞入 URL。
+- `guards/<id>.dart` 中直接调用 `registry.addGuard('实际ID', ..., dependsOn: ['signed_in'])`，文件名、字面 ID 要一致。externalGuards 仅用于宿主真实安装的策略。验证器按端检查提供者、名称、路径和依赖环；doctor 不重编译源码。
+- Action 默认不重放。仅白名单幂等无参读取可用 `invokeWithReplay`，登录后检查 pendingAction 并显式确认，拒绝或登出时清理。严禁自动重试审批、退款或订单提交。
+- `gx add state` 后用 GxModuleContainerRegistry 注册独立 ProviderContainer，GxModuleStateScope 包裹子树；区分 borrowed 与 owned，先卸载再释放。模块直接 import 的插件还需在模块 pubspec 声明。

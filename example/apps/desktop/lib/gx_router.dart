@@ -3,13 +3,15 @@ import 'package:auto_route/auto_route.dart';
 import 'package:gx_routing/gx_routing.dart';
 import 'package:example_module_catalog/gx_routes.dart' as routecatalog;
 import 'package:example_module_profile/gx_routes.dart' as routeprofile;
+import 'package:example_module_profile/pages/profile_filter.gx.dart' as adapter_profile_filter;
 
 class GxAppRouter extends GxRouter {
   GxAppRouter(super.registry, super.session, {super.home}) : super(desktop: true, loginPath: "/profile/login");
   @override
-  List<GxTab> get tabs => [GxTab('catalog.home',"首页",'/catalog/home',routecatalog.CatalogHomeRoute.page), GxTab('profile.account',"账户",'/profile/account',routeprofile.ProfileAccountRoute.page)];
+  List<GxTab> get tabs => [GxTab('catalog.home',"首页",'/catalog/home',routecatalog.CatalogHomeRoute.page), GxTab('catalog.lab',"实验",'/catalog/lab',routecatalog.CatalogLabRoute.page), GxTab('profile.account',"账户",'/profile/account',routeprofile.ProfileAccountRoute.page)];
   @override
   List<AutoRoute> get pages => [
+    AutoRoute(page: routeprofile.ProfileFilterRoute.page.copyWith(builder: (data) => adapter_profile_filter.createProfileFilterPage(registry.decodeRoute('profile.filter', {...data.params.rawMap, ...data.queryParams.rawMap}))), path: '/orders/filter', fullMatch: true, guards: [policy('profile.filter')]),
     AutoRoute(page: routeprofile.ProfileLoginRoute.page, path: '/profile/login', fullMatch: true, guards: [policy('profile.login')]),
     AutoRoute(page: routeprofile.ProfileOrderRoute.page, path: '/orders/:id', fullMatch: true, guards: [policy('profile.order')]),
   ];

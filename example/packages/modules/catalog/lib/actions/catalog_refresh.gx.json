@@ -1,0 +1,12 @@
+[
+  {
+    "id": "catalog.refresh",
+    "target": "catalogRefresh",
+    "kind": "action",
+    "guards": [
+      "refresh_allowed"
+    ],
+    "params": {},
+    "required": []
+  }
+]

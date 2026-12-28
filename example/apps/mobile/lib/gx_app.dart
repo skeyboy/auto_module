@@ -8,12 +8,16 @@ import 'gx_navigators.dart';
 import 'gx_di.dart';
 import 'gx_router.dart';
 import 'package:example_module_catalog/services.dart' as m0;
-import 'package:example_module_catalog/pages/catalog_home.gx.dart' as m1;
-import 'package:example_module_profile/services.dart' as m2;
-import 'package:example_module_profile/pages/profile_account.gx.dart' as m3;
-import 'package:example_module_profile/pages/profile_login.gx.dart' as m4;
-import 'package:example_module_profile/pages/profile_order.gx.dart' as m5;
-import 'package:example_module_profile/actions/profile_approve.gx.dart' as m6;
+import 'package:example_module_catalog/guards/refresh_allowed.dart' as m1;
+import 'package:example_module_catalog/pages/catalog_home.gx.dart' as m2;
+import 'package:example_module_catalog/pages/catalog_lab.gx.dart' as m3;
+import 'package:example_module_catalog/actions/catalog_refresh.gx.dart' as m4;
+import 'package:example_module_profile/services.dart' as m5;
+import 'package:example_module_profile/pages/profile_account.gx.dart' as m6;
+import 'package:example_module_profile/pages/profile_filter.gx.dart' as m7;
+import 'package:example_module_profile/pages/profile_login.gx.dart' as m8;
+import 'package:example_module_profile/pages/profile_order.gx.dart' as m9;
+import 'package:example_module_profile/actions/profile_approve.gx.dart' as m10;
 
 import 'package:material_ui/material_ui.dart' show MaterialApp;
 import 'package:gx_core/gx_core.dart' show AuthTokenStore;
@@ -38,6 +42,11 @@ Widget gxApp(GxAppRouter router, {GetIt? container}) {
 }
 Future<GxAppRouter> bootstrapGx({GetIt? container, Widget? home}) async {
   final locator = container ?? GetIt.I;
+  if(locator.isRegistered<RootStackRouter>())throw StateError('RootStackRouter already registered');
+  return bootstrapInScope(locator,()=>_initializeGx(locator,home));
+}
+
+Future<GxAppRouter> _initializeGx(GetIt locator, Widget? home) async {
   final registry = GxRegistry();
   final services = GxServices(locator);
   if(!locator.isRegistered<GxSession>()) {
@@ -46,8 +55,8 @@ Future<GxAppRouter> bootstrapGx({GetIt? container, Widget? home}) async {
   final session=locator<GxSession>();
   installSessionGuards(registry,session,["role_admin","signed_in"]);
   final router = GxAppRouter(registry, session, home: home);
+  locator.registerSingleton<RootStackRouter>(router,dispose:(router)=>router.dispose());
   registerNavigators(locator,router);
-  locator.registerSingleton<RootStackRouter>(router);
   locator.registerSingleton<GxRegistry>(registry);
   if (!locator.isRegistered<gx_network.Dio>()) {
     locator.registerLazySingleton<gx_network.Dio>(
@@ -66,18 +75,28 @@ Future<GxAppRouter> bootstrapGx({GetIt? container, Widget? home}) async {
   if (!locator.isRegistered<gx_state.ProviderContainer>()) {
     locator.registerSingleton<gx_state.ProviderContainer>(gx_state.ProviderContainer(), dispose: (value) => value.dispose());
   }
+  if (!locator.isRegistered<gx_state.GxModuleContainerRegistry>()) {
+    locator.registerSingleton<gx_state.GxModuleContainerRegistry>(
+      gx_state.GxModuleContainerRegistry(shared:locator<gx_state.ProviderContainer>()),
+      dispose: (value) => value.dispose(),
+    );
+  }
   await configureGx(locator);
   installModules([
     GxModule(id: "catalog", requires: [], provides: [], install: (services, registry) {
       m0.installServices(services);
-      m1.registerGxCatalogHome(registry, services);
+      m1.registerGuard(registry, services);
+      m2.registerGxCatalogHome(registry, services);
+      m3.registerGxCatalogLab(registry, services);
+      m4.registerGxCatalogRefresh(registry, services);
     }),
     GxModule(id: "profile", requires: [], provides: [], install: (services, registry) {
-      m2.installServices(services);
-      m3.registerGxProfileAccount(registry, services);
-      m4.registerGxProfileLogin(registry, services);
-      m5.registerGxProfileOrder(registry, services);
-      m6.registerGxProfileApprove(registry, services);
+      m5.installServices(services);
+      m6.registerGxProfileAccount(registry, services);
+      m7.registerGxProfileFilter(registry, services);
+      m8.registerGxProfileLogin(registry, services);
+      m9.registerGxProfileOrder(registry, services);
+      m10.registerGxProfileApprove(registry, services);
     }),
   ], services, registry);
   return router;

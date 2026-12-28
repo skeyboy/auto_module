@@ -2,6 +2,7 @@
 import 'package:auto_route/auto_route.dart';
 
 import 'pages/catalog_home.dart';
+import 'pages/catalog_lab.dart';
 
 part 'gx_routes.gr.dart';
 @AutoRouterConfig(replaceInRouteName: 'Page,Route', generateForDir: ["lib/pages"])

@@ -9,3 +9,7 @@ description: 将已有 Flutter 单包或 apps/mobile、apps/desktop workspace �
 4. 回报实际运行的检查；不要把“生成平行入口”描述成所有历史业务已自动转换。切换生产入口前需要单独审核原有初始化、鉴权、原生深链和 Tab 行为。
 
 0.2.0：接管后先执行 `gx convert --dry-run`，核对路由冲突和权限，再按授权运行 `gx convert` 并 `gx generate`。只生成安全子集，workspace 仅扫描报告；禁止为通过测试移除 legacy_review。
+
+## 迁移后验收
+
+检查 `gx.yaml` 的 packageSource、各端依赖与 `externalGuards`。使用同一 checkout 的旧路径可由 `gx generate` 纠正；自定义 path/git 来源先征求确认。检查参数别名、默认值和列表分隔符，尤其注意旧路径与新 ID 的对应；不要把无法推断的权限视为公开。用临时工程跑 `./tool/migration.sh` 和 `./tool/legacy_plugins.sh`，核对旧入口内容、失败回滚和生成报告。启动事务不会回滚外部数据库、HTTP 或已有服务内部修改。

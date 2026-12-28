@@ -25,3 +25,19 @@ class CatalogHomeRoute extends PageRouteInfo<void> {
     },
   );
 }
+
+/// generated route for
+/// [CatalogLabPage]
+class CatalogLabRoute extends PageRouteInfo<void> {
+  const CatalogLabRoute({List<PageRouteInfo>? children})
+    : super(CatalogLabRoute.name, initialChildren: children);
+
+  static const String name = 'CatalogLabRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const CatalogLabPage();
+    },
+  );
+}

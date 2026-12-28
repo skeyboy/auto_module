@@ -1,0 +1,12 @@
+[
+  {
+    "id": "catalog.lab",
+    "target": "CatalogLabPage",
+    "kind": "route",
+    "path": "/catalog/lab",
+    "external": false,
+    "guards": [],
+    "params": {},
+    "required": []
+  }
+]

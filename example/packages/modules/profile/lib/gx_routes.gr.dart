@@ -27,6 +27,89 @@ class ProfileAccountRoute extends PageRouteInfo<void> {
 }
 
 /// generated route for
+/// [ProfileFilterPage]
+class ProfileFilterRoute extends PageRouteInfo<ProfileFilterRouteArgs> {
+  ProfileFilterRoute({
+    Key? key,
+    OrderStatus? status,
+    int page = 1,
+    List<String>? tags,
+    List<PageRouteInfo>? children,
+  }) : super(
+         ProfileFilterRoute.name,
+         args: ProfileFilterRouteArgs(
+           key: key,
+           status: status,
+           page: page,
+           tags: tags,
+         ),
+         rawQueryParams: {'status': status, 'page': page, 'tags': tags},
+         initialChildren: children,
+       );
+
+  static const String name = 'ProfileFilterRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      final queryParams = data.queryParams;
+      final args = data.argsAs<ProfileFilterRouteArgs>(
+        orElse: () => ProfileFilterRouteArgs(
+          status: queryParams.get('status'),
+          page: queryParams.getInt('page', 1),
+          tags: queryParams.optList('tags'),
+        ),
+      );
+      return ProfileFilterPage(
+        key: args.key,
+        status: args.status,
+        page: args.page,
+        tags: args.tags,
+      );
+    },
+  );
+}
+
+class ProfileFilterRouteArgs {
+  const ProfileFilterRouteArgs({
+    this.key,
+    this.status,
+    this.page = 1,
+    this.tags,
+  });
+
+  final Key? key;
+
+  final OrderStatus? status;
+
+  final int page;
+
+  final List<String>? tags;
+
+  @override
+  String toString() {
+    return 'ProfileFilterRouteArgs{key: $key, status: $status, page: $page, tags: $tags}';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! ProfileFilterRouteArgs) return false;
+    return key == other.key &&
+        status == other.status &&
+        page == other.page &&
+        const ListEquality<String>().equals(tags, other.tags);
+  }
+
+  @override
+  int get hashCode =>
+      key.hashCode ^
+      status.hashCode ^
+      page.hashCode ^
+      const ListEquality<String>().hash(tags);
+}
+
+/// generated route for
 /// [ProfileLoginPage]
 class ProfileLoginRoute extends PageRouteInfo<void> {
   const ProfileLoginRoute({List<PageRouteInfo>? children})

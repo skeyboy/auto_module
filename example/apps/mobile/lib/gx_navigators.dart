@@ -4,6 +4,7 @@ import 'package:get_it/get_it.dart';
 import 'package:example_contracts/example_contracts.dart';
 import 'package:example_module_catalog/gx_routes.dart' as routecatalog;
 import 'package:example_module_profile/gx_routes.dart' as routeprofile;
+import 'package:example_module_profile/pages/profile_filter.gx.dart' as codec_profile_filter;
 
 void registerNavigators(GetIt locator, RootStackRouter router) {
   locator.registerLazySingleton<CatalogNavigator>(() => _CatalogNavigatorImpl(router));
@@ -16,6 +17,10 @@ class _CatalogNavigatorImpl implements CatalogNavigator {
   Future<void> openHome() async {
     await _router.push<void>(routecatalog.CatalogHomeRoute());
   }
+  @override
+  Future<void> openLab() async {
+    await _router.push<void>(routecatalog.CatalogLabRoute());
+  }
 }
 class _ProfileNavigatorImpl implements ProfileNavigator {
   _ProfileNavigatorImpl(this._router);
@@ -23,6 +28,10 @@ class _ProfileNavigatorImpl implements ProfileNavigator {
   @override
   Future<void> openAccount() async {
     await _router.push<void>(routeprofile.ProfileAccountRoute());
+  }
+  @override
+  Future<void> openFilter({ProfileFilterStatusValue? status, int page = 1, List<String>? tags}) async {
+    await _router.push<void>(routeprofile.ProfileFilterRoute(status: status == null ? null : codec_profile_filter.decodeProfileFilterPageStatus(status.name), page: page, tags: tags));
   }
   @override
   Future<void> openLogin() async {

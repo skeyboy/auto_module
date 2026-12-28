@@ -12,6 +12,9 @@
       "id": "int",
       "source": "String?"
     },
+    "pathParams": [
+      "id"
+    ],
     "required": [
       "id"
     ]

@@ -1,0 +1,29 @@
+[
+  {
+    "id": "profile.filter",
+    "target": "ProfileFilterPage",
+    "kind": "route",
+    "path": "/orders/filter",
+    "external": true,
+    "guards": [],
+    "params": {
+      "status": "OrderStatus?",
+      "page": "int",
+      "tags": "List<String>?"
+    },
+    "adapter": "pages/profile_filter.gx.dart",
+    "defaults": {
+      "page": 1
+    },
+    "separators": {
+      "tags": "|"
+    },
+    "enums": {
+      "status": [
+        "pending",
+        "approved"
+      ]
+    },
+    "required": []
+  }
+]

@@ -10,6 +10,26 @@
     "required": []
   },
   {
+    "id": "catalog.lab",
+    "target": "CatalogLabPage",
+    "kind": "route",
+    "path": "/catalog/lab",
+    "external": false,
+    "guards": [],
+    "params": {},
+    "required": []
+  },
+  {
+    "id": "catalog.refresh",
+    "target": "catalogRefresh",
+    "kind": "action",
+    "guards": [
+      "refresh_allowed"
+    ],
+    "params": {},
+    "required": []
+  },
+  {
     "id": "profile.account",
     "target": "ProfileAccountPage",
     "kind": "route",
@@ -19,6 +39,33 @@
       "signed_in"
     ],
     "params": {},
+    "required": []
+  },
+  {
+    "id": "profile.filter",
+    "target": "ProfileFilterPage",
+    "kind": "route",
+    "path": "/orders/filter",
+    "external": true,
+    "guards": [],
+    "params": {
+      "status": "OrderStatus?",
+      "page": "int",
+      "tags": "List<String>?"
+    },
+    "adapter": "pages/profile_filter.gx.dart",
+    "defaults": {
+      "page": 1
+    },
+    "separators": {
+      "tags": "|"
+    },
+    "enums": {
+      "status": [
+        "pending",
+        "approved"
+      ]
+    },
     "required": []
   },
   {
@@ -44,6 +91,9 @@
       "id": "int",
       "source": "String?"
     },
+    "pathParams": [
+      "id"
+    ],
     "required": [
       "id"
     ]

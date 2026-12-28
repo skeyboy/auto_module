@@ -1,0 +1,45 @@
+name: example_mobile
+description: "A new Flutter project."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  auto_route: ^11.1.0
+  example_contracts:
+    path: ../../packages/gx_contracts
+  example_module_catalog:
+    path: ../../packages/modules/catalog
+  example_module_profile:
+    path: ../../packages/modules/profile
+  flutter:
+    sdk: flutter
+  get_it: ^9.2.1
+  gx_core:
+    path: ../../../packages/gx_core
+  gx_l10n:
+    path: ../../../packages/gx_l10n
+  gx_network:
+    path: ../../../packages/gx_network
+  gx_routing:
+    path: ../../../packages/gx_routing
+  gx_runtime:
+    path: ../../../packages/gx_runtime
+  gx_state:
+    path: ../../../packages/gx_state
+  injectable: ^3.0.0
+  material_ui: ^1.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  build_runner: ^2.16.0
+  injectable_generator: ^3.1.4
+  auto_route_generator: ^10.7.0
+
+flutter:
+  uses-material-design: true
+resolution: workspace

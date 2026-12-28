@@ -2,6 +2,10 @@
 
 Flutter 模块化工程基座。`gx create` 和 `gx migrate` 都会配置 **get_it + injectable + auto_route**、各自生成器、GX builder 与运行时。支持 Flutter 单包和 Pub Workspace；框架包独立维护依赖，生成项目通过相对 path 引用框架，移动目录后请同步调整路径。当前为源码分发版本。
 
+## 可运行示例
+
+[订单实验室](example/README.md) 使用 CLI 创建的双端 Workspace，包含跨模块导航、登录回跳、角色审批和会话过期。首次运行 `./tool/bootstrap.sh`，随后 `./example/check.sh` 可重新生成并验证两端。
+
 ## 0.2.0 新增
 
 [模块契约、导航、权限与回跳](docs/03-v02.md) · [按需插件](docs/04-plugins.md) · [历史路由转换](packages/gx_legacy/README.md) · [监听与回滚](packages/gx_operations/README.md)

@@ -1,0 +1,19 @@
+[
+  {
+    "id": "profile.order",
+    "target": "ProfileOrderPage",
+    "kind": "route",
+    "path": "/orders/:id",
+    "external": true,
+    "guards": [
+      "signed_in"
+    ],
+    "params": {
+      "id": "int",
+      "source": "String?"
+    },
+    "required": [
+      "id"
+    ]
+  }
+]

@@ -1,0 +1,10 @@
+name: example_workspace
+publish_to: none
+environment:
+  sdk: ^3.12.0
+workspace:
+  - apps/mobile
+  - apps/desktop
+  - packages/gx_contracts
+  - packages/modules/catalog
+  - packages/modules/profile

@@ -1,0 +1,12 @@
+[
+  {
+    "id": "profile.login",
+    "target": "ProfileLoginPage",
+    "kind": "route",
+    "path": "/profile/login",
+    "external": false,
+    "guards": [],
+    "params": {},
+    "required": []
+  }
+]

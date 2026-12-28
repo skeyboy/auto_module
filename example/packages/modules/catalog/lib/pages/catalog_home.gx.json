@@ -1,0 +1,12 @@
+[
+  {
+    "id": "catalog.home",
+    "target": "CatalogHomePage",
+    "kind": "route",
+    "path": "/catalog/home",
+    "external": false,
+    "guards": [],
+    "params": {},
+    "required": []
+  }
+]

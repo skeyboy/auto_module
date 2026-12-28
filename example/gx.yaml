@@ -1,0 +1,7 @@
+name: example
+layout: workspace
+apps: ["mobile","desktop"]
+plugins:
+  - network
+  - l10n
+  - state

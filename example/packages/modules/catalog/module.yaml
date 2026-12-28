@@ -1,0 +1,8 @@
+id: "catalog"
+targets: ["mobile","desktop"]
+basePath: "/catalog"
+requires: []
+provides: []
+guards: []
+tabs:
+  home: 首页

@@ -1,0 +1,65 @@
+[
+  {
+    "id": "catalog.home",
+    "target": "CatalogHomePage",
+    "kind": "route",
+    "path": "/catalog/home",
+    "external": false,
+    "guards": [],
+    "params": {},
+    "required": []
+  },
+  {
+    "id": "profile.account",
+    "target": "ProfileAccountPage",
+    "kind": "route",
+    "path": "/profile/account",
+    "external": false,
+    "guards": [
+      "signed_in"
+    ],
+    "params": {},
+    "required": []
+  },
+  {
+    "id": "profile.login",
+    "target": "ProfileLoginPage",
+    "kind": "route",
+    "path": "/profile/login",
+    "external": false,
+    "guards": [],
+    "params": {},
+    "required": []
+  },
+  {
+    "id": "profile.order",
+    "target": "ProfileOrderPage",
+    "kind": "route",
+    "path": "/orders/:id",
+    "external": true,
+    "guards": [
+      "signed_in"
+    ],
+    "params": {
+      "id": "int",
+      "source": "String?"
+    },
+    "required": [
+      "id"
+    ]
+  },
+  {
+    "id": "profile.approve",
+    "target": "profileApprove",
+    "kind": "action",
+    "guards": [
+      "role_admin"
+    ],
+    "params": {
+      "id": "int"
+    },
+    "required": [
+      "id"
+    ]
+  }
+]

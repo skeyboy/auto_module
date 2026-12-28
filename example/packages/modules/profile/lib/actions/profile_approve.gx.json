@@ -1,0 +1,16 @@
+[
+  {
+    "id": "profile.approve",
+    "target": "profileApprove",
+    "kind": "action",
+    "guards": [
+      "role_admin"
+    ],
+    "params": {
+      "id": "int"
+    },
+    "required": [
+      "id"
+    ]
+  }
+]

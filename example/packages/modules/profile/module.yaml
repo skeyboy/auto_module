@@ -1,0 +1,9 @@
+id: "profile"
+targets: ["mobile","desktop"]
+basePath: "/profile"
+requires: []
+provides: []
+guards: []
+tabs:
+  account: 账户
+login: login

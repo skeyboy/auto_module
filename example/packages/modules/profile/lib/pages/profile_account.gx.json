@@ -1,0 +1,14 @@
+[
+  {
+    "id": "profile.account",
+    "target": "ProfileAccountPage",
+    "kind": "route",
+    "path": "/profile/account",
+    "external": false,
+    "guards": [
+      "signed_in"
+    ],
+    "params": {},
+    "required": []
+  }
+]

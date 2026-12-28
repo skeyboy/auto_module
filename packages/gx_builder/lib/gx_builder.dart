@@ -57,7 +57,10 @@ ${entries.map((e) => e.client).join('\n')}
     final json = const JsonEncoder.withIndent(
       '  ',
     ).convert([for (final e in entries) e.metadata]);
-    await step.writeAsString(input.changeExtension('.gx.dart'), code);
+    await step.writeAsString(
+      input.changeExtension('.gx.dart'),
+      '${code.trimRight()}\n',
+    );
     await step.writeAsString(input.changeExtension('.gx.json'), '$json\n');
   }
 }

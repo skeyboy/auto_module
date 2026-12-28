@@ -65,6 +65,7 @@ Future<bool> refresh({bool force=true}) async => force;
       );
       expect(data[0], {
         'id': 'user.detail',
+        'target': 'UserDetailPage',
         'path': '/users/:id',
         'kind': 'route',
         'external': false,
@@ -73,6 +74,9 @@ Future<bool> refresh({bool force=true}) async => force;
         'required': ['id'],
       });
       expect(data[1]['id'], 'user.refresh');
+      expect(data[1]['target'], 'refresh');
+      final outputSource = file('lib/user_detail.gx.dart').readAsStringSync();
+      expect(outputSource, '${outputSource.trimRight()}\n');
       expect(file('lib/gx_runtime.gx.dart').existsSync(), isFalse);
       write('check.dart', '''
 import 'lib/user_detail.gx.dart';

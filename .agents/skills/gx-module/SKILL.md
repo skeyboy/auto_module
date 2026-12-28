@@ -1,0 +1,9 @@
+---
+name: gx-module
+description: 在 auto_module 生成的 Flutter 项目中添加模块、页面、Action、Guard，检查目标端与生成结果。
+---
+
+1. 找到含 gx.yaml 的应用根目录和框架 bin/gx。先读 `gx list` 或 MCP `gx_modules`、目标 module.yaml、宿主 gx_manifest.json。没有 gx.yaml 时使用 gx-migrate 技能，先预览迁移。新页面保持 @RoutePage、@PathParam、@QueryParam 与 @GxRoute 一致；不要手改 .gr.dart、.config.dart 与 .module.dart。
+2. 明确应用端、capability 提供者、路由 ID 和参数。用 `gx add module invoice --base /invoices`，再运行 `gx add page invoice.detail --path '/invoices/:id' --param id:int --query 'source:String?'`。内部路由默认禁止外链；先确认用户确实需要公开再添加 --external。
+3. `gx add guard owner --module invoice` 默认拒绝，按业务实现服务层权限，注解 guards 指定 ID；不要将客户端判断代替服务端授权。`gx add action invoice.refresh` 创建内部动作。不要直接修改 .gx.dart、.gx.json、gx_app.dart 或 gx_manifest.json。
+4. 在信任的项目执行 `gx generate`、`gx doctor --check`、`flutter analyze`。对目标端补 Flutter 测试，覆盖类型、缺参、授权与拒绝，核对另一端没有多余模块。若不能构建必须报告具体原因。禁止为通过测试放宽 Guard。

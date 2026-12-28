@@ -1,0 +1,7 @@
+builders:
+  gx_builder:
+    import: 'package:gx_builder/gx_builder.dart'
+    builder_factories: ['gxBuilder']
+    build_extensions: {'.dart': ['.gx.dart', '.gx.json']}
+    auto_apply: dependents
+    build_to: source

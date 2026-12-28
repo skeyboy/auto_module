@@ -1,0 +1,180 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'package:dart_mcp/server.dart';
+import 'package:dart_mcp/stdio.dart';
+import 'package:gx_cli/gx_cli.dart';
+
+void main(List<String> args) {
+  if (args.isEmpty ||
+      args.skip(1).any((s) => !['--write', '--build'].contains(s))) {
+    stderr.writeln('gx-mcp PROJECT [--write] [--build]');
+    exitCode = 64;
+    return;
+  }
+  final root = Directory(Directory(args.first).resolveSymbolicLinksSync());
+  GxServer(
+    stdioChannel(input: stdin, output: stdout),
+    root,
+    args.contains('--write'),
+    args.contains('--build'),
+  );
+}
+
+base class GxServer extends MCPServer with ToolsSupport {
+  final Directory root;
+  bool busy = false;
+  GxServer(super.channel, this.root, bool write, bool build)
+    : super.fromStreamChannel(
+        implementation: Implementation(name: 'auto-module', version: '0.1.0'),
+      ) {
+    expose(
+      'gx_modules',
+      'List GX modules, targets, dependencies and guards.',
+      [],
+      [],
+      (_) => ['list'],
+    );
+    expose(
+      'gx_doctor',
+      'Check existing GX outputs and module graph without building.',
+      [],
+      [],
+      (_) => ['doctor', '--check'],
+    );
+    expose(
+      'gx_routes',
+      'Read generated route and action metadata for each app.',
+      [],
+      [],
+      (_) => [],
+    );
+    expose(
+      'gx_migration_plan',
+      'Preview adopting this Flutter app without writes or builders.',
+      [],
+      [],
+      (_) => ['migrate', '--dry-run'],
+    );
+    if (write) {
+      expose(
+        'gx_add_module',
+        'Create a module. targets is mobile or desktop; omit for all.',
+        ['name'],
+        ['targets', 'requires', 'provides', 'guard'],
+        (a) => ['add', 'module', a['name']!],
+      );
+      expose(
+        'gx_add_page',
+        'Create an internal page. name is module.page. param is id:int, query is q:String?.',
+        ['name'],
+        ['path', 'param', 'query', 'guard'],
+        (a) => ['add', 'page', a['name']!],
+      );
+      expose(
+        'gx_add_action',
+        'Create an annotated internal module action.',
+        ['name'],
+        ['param', 'guard'],
+        (a) => ['add', 'action', a['name']!],
+      );
+      expose(
+        'gx_add_guard',
+        'Create a deny-by-default guard.',
+        ['name', 'module'],
+        ['depends-on'],
+        (a) => ['add', 'guard', a['name']!],
+      );
+    }
+    if (build)
+      expose(
+        'gx_generate',
+        'Execute trusted project builders and update generated files.',
+        [],
+        [],
+        (_) => ['generate'],
+      );
+  }
+  void expose(
+    String name,
+    String description,
+    List<String> requiredKeys,
+    List<String> optional,
+    List<String> Function(Map<String, String>) command,
+  ) {
+    final keys = [...requiredKeys, ...optional];
+    registerTool(
+      Tool(
+        name: name,
+        description: description,
+        inputSchema: Schema.object(
+          properties: {for (final k in keys) k: Schema.string()},
+          required: requiredKeys,
+        ),
+      ),
+      (request) async {
+        CallToolResult result(String s, {bool error = false}) => CallToolResult(
+          isError: error,
+          content: [TextContent(text: s)],
+        );
+        if (busy) return result('Server busy', error: true);
+        busy = true;
+        try {
+          final a = Map<String, String>.from(request.arguments ?? {});
+          if (!a.keys.toSet().containsAll(requiredKeys) ||
+              !keys.toSet().containsAll(a.keys) ||
+              a.values.any((v) => v.startsWith('-') || v.length > 256))
+            throw FormatException('Invalid arguments');
+          final args = command(a);
+          for (final k in keys) {
+            if (k != 'name' && a.containsKey(k)) args.add('--$k=${a[k]}');
+          }
+          // Reject linked project trees. No client-selected paths or raw shell commands.
+          checkTree(root);
+          if (args.isEmpty) {
+            final project = Project(root);
+            return result(
+              jsonEncode({
+                for (final app in project.apps)
+                  app: jsonDecode(
+                    File(
+                      '${project.appDir(app)}/gx_manifest.json',
+                    ).readAsStringSync(),
+                  ),
+              }),
+            );
+          }
+          final out = StringBuffer();
+          await runZoned(
+            () => runGx(args, root),
+            zoneSpecification: ZoneSpecification(
+              print: (_, __, ___, s) => out.writeln(s),
+            ),
+          );
+          return result(out.toString());
+        } catch (e) {
+          return result(e.toString(), error: true);
+        } finally {
+          busy = false;
+        }
+      },
+    );
+  }
+
+  void checkTree(Directory dir) {
+    for (final f in dir.listSync(followLinks: false)) {
+      final name = f.uri.pathSegments.where((s) => s.isNotEmpty).last;
+      if (f is Link) throw StateError('Linked path not allowed: ${f.path}');
+      if (f is Directory &&
+          ![
+            '.git',
+            '.dart_tool',
+            'build',
+            'ephemeral',
+            'Pods',
+            '.symlinks',
+          ].contains(name))
+        checkTree(f);
+    }
+  }
+}

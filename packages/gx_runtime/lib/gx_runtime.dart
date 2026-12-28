@@ -1,0 +1,317 @@
+import 'dart:async';
+
+import 'package:get_it/get_it.dart';
+
+class GxServices {
+  GxServices([GetIt? locator]) : locator = locator ?? GetIt.asNewInstance();
+  final GetIt locator;
+  void register<T extends Object>(T value) {
+    if (locator.isRegistered<T>()) throw StateError('Duplicate service: $T');
+    locator.registerSingleton<T>(value);
+  }
+
+  T get<T extends Object>() {
+    if (!locator.isRegistered<T>()) throw StateError('Missing service: $T');
+    return locator<T>();
+  }
+}
+
+class GxModule {
+  const GxModule({
+    required this.id,
+    this.requires = const [],
+    this.provides = const [],
+    required this.install,
+  });
+  final String id;
+  final List<String> requires, provides;
+  final void Function(GxServices services, GxRegistry registry) install;
+}
+
+/// Validate the whole capability graph before invoking any installer.
+void installModules(
+  List<GxModule> modules,
+  GxServices services,
+  GxRegistry registry,
+) {
+  final pending = <String, GxModule>{};
+  final providers = <String, String>{};
+  for (final m in modules) {
+    if (pending.containsKey(m.id))
+      throw StateError('Duplicate module: ${m.id}');
+    pending[m.id] = m;
+    for (final cap in m.provides) {
+      if (providers.containsKey(cap))
+        throw StateError('Duplicate provider: $cap');
+      providers[cap] = m.id;
+    }
+  }
+  for (final m in modules) {
+    for (final cap in m.requires) {
+      if (!providers.containsKey(cap))
+        throw StateError('Missing provider: $cap for ${m.id}');
+    }
+  }
+  final order = <GxModule>[];
+  final available = <String>{};
+  while (pending.isNotEmpty) {
+    final layer =
+        pending.values.where((m) => available.containsAll(m.requires)).toList()
+          ..sort((a, b) => a.id.compareTo(b.id));
+    if (layer.isEmpty)
+      throw StateError('Module dependency cycle; blocked: ${pending.keys}');
+    for (final m in layer) {
+      order.add(m);
+      pending.remove(m.id);
+      available.addAll(m.provides);
+    }
+  }
+  for (final m in order) {
+    m.install(services, registry);
+  }
+}
+
+typedef _Args = Map<String, dynamic>;
+typedef _Handler = FutureOr<Object?> Function(_Args);
+typedef _Check = FutureOr<bool> Function(_Args);
+typedef _Guard = ({List<String> dependencies, _Check check});
+
+class _Target {
+  _Target(
+    this.id,
+    List<String> guards,
+    Map<String, String> params,
+    this.handler,
+  ) : guards = List.unmodifiable(guards),
+      params = Map.unmodifiable(params) {
+    for (final type in params.values) {
+      if (!const {
+        'String',
+        'int',
+        'bool',
+        'double',
+        'num',
+      }.contains(_base(type)))
+        throw ArgumentError('Unsupported type: $type');
+    }
+  }
+  final String id;
+  final List<String> guards;
+  final Map<String, String> params;
+  final _Handler handler;
+
+  String _base(String type) =>
+      type.endsWith('?') ? type.substring(0, type.length - 1) : type;
+
+  _Args validate(_Args input, bool url) {
+    for (final key in input.keys) {
+      if (!params.containsKey(key))
+        throw ArgumentError('Unknown parameter $id.$key');
+    }
+    final result = <String, dynamic>{};
+    for (final MapEntry(key: name, value: type) in params.entries) {
+      final value = input[name];
+      if (value == null && type.endsWith('?')) {
+        result[name] = null;
+        continue;
+      }
+      final parsed = switch (_base(type)) {
+        'String' when value is String => value,
+        'int' when value is int => value,
+        'bool' when value is bool => value,
+        'double' when value is double => value,
+        'num' when value is num => value,
+        'int' when url && value is String => int.tryParse(value, radix: 10),
+        'bool' when url && value is String => bool.tryParse(value),
+        'double' when url && value is String => double.tryParse(value),
+        'num' when url && value is String => num.tryParse(value),
+        _ => null,
+      };
+      if (parsed == null)
+        throw ArgumentError(
+          'Missing or invalid parameter $id.$name: expected $type',
+        );
+      result[name] = parsed;
+    }
+    return Map.unmodifiable(result);
+  }
+}
+
+class _Route {
+  _Route(this.target, this.external, String path)
+    : segments = _uri(path).pathSegments {
+    if (path.contains('?'))
+      throw ArgumentError('Unexpected query in route: $path');
+    final bound = <String>{};
+    for (final segment in segments.where((s) => s.startsWith(':'))) {
+      final name = segment.substring(1);
+      final type = target.params[name];
+      if (name.isEmpty ||
+          type == null ||
+          type.endsWith('?') ||
+          !bound.add(name))
+        throw ArgumentError('Invalid path binding: $segment');
+    }
+  }
+  final _Target target;
+  final bool external;
+  final List<String> segments;
+
+  // Order by the first differing segment. Equal shapes are ambiguous.
+  int compare(_Route other) {
+    final length = segments.length.compareTo(other.segments.length);
+    if (length != 0) return length;
+    for (var i = 0; i < segments.length; i++) {
+      final a = segments[i], b = other.segments[i];
+      if (a.startsWith(':') && b.startsWith(':')) continue;
+      if (a.startsWith(':')) return 1;
+      if (b.startsWith(':')) return -1;
+      if (a != b) return a.compareTo(b);
+    }
+    return 0;
+  }
+
+  _Args? match(List<String> parts) {
+    if (parts.length != segments.length) return null;
+    final values = <String, dynamic>{};
+    for (var i = 0; i < parts.length; i++) {
+      final s = segments[i];
+      if (s.startsWith(':')) {
+        if (parts[i].isEmpty) return null;
+        values[s.substring(1)] = parts[i];
+      } else if (s != parts[i]) {
+        return null;
+      }
+    }
+    return values;
+  }
+}
+
+Uri _uri(String path) {
+  final uri = Uri.parse(path);
+  if (!path.startsWith('/') || uri.hasAuthority || uri.hasFragment)
+    throw ArgumentError('Expected an absolute local path');
+  return uri;
+}
+
+class GxRegistry {
+  final _routes = <String, _Target>{};
+  final _paths = <_Route>[];
+  final _actions = <String, _Target>{};
+  final _guards = <String, _Guard>{};
+  final _defaults = <String, List<String>>{};
+
+  void addRoute({
+    required String id,
+    required String path,
+    required bool external,
+    required List<String> guards,
+    required Map<String, String> params,
+    required _Handler handler,
+  }) {
+    if (_routes.containsKey(id)) throw StateError('Duplicate route: $id');
+    final target = _Target(id, guards, params, handler);
+    final route = _Route(target, external, path);
+    if (_paths.any((p) => p.compare(route) == 0))
+      throw StateError('Ambiguous route: $path');
+    _paths.add(route);
+    _paths.sort((a, b) => a.compare(b));
+    _routes[id] = target;
+  }
+
+  void addAction({
+    required String id,
+    required List<String> guards,
+    required Map<String, String> params,
+    required _Handler handler,
+  }) {
+    if (_actions.containsKey(id)) throw StateError('Duplicate action: $id');
+    _actions[id] = _Target(id, guards, params, handler);
+  }
+
+  void addGuard(String id, _Check check, {List<String> dependsOn = const []}) {
+    if (_guards.containsKey(id)) throw StateError('Duplicate guard: $id');
+    _guards[id] = (check: check, dependencies: List.unmodifiable(dependsOn));
+  }
+
+  void addModuleGuards(String module, List<String> guards) {
+    if (module.isEmpty || module.endsWith('.'))
+      throw ArgumentError.value(module, 'module');
+    (_defaults[module] ??= []).addAll(guards);
+  }
+
+  List<_Check> _plan(_Target target) {
+    final visiting = <String>{}, done = <String>{};
+    final checks = <_Check>[];
+    void visit(String id) {
+      if (done.contains(id)) return;
+      if (!visiting.add(id))
+        throw StateError('Guard dependency cycle: $visiting -> $id');
+      final guard = _guards[id] ?? (throw StateError('Missing guard: $id'));
+      guard.dependencies.forEach(visit);
+      visiting.remove(id);
+      done.add(id);
+      checks.add(guard.check);
+    }
+
+    for (final entry in _defaults.entries) {
+      if (target.id.startsWith('${entry.key}.')) entry.value.forEach(visit);
+    }
+    target.guards.forEach(visit);
+    return checks;
+  }
+
+  Future<Object?> open(String id, {_Args args = const {}}) async =>
+      _dispatch(_routes[id] ?? (throw StateError('Unknown route: $id')), args);
+  Future<Object?> invoke(String id, {_Args args = const {}}) async => _dispatch(
+    _actions[id] ?? (throw StateError('Unknown action: $id')),
+    args,
+  );
+
+  Future<Object?> openPath(String path, {bool external = false}) async {
+    final resolved = resolvePath(path, external: external);
+    return open(resolved.id, args: resolved.args);
+  }
+
+  /// Matches a normalized path without running a guard or constructing the page.
+  ({String id, Map<String, dynamic> args}) resolvePath(
+    String path, {
+    bool external = false,
+  }) {
+    final uri = _uri(path);
+    for (final route in _paths) {
+      final args = route.match(uri.pathSegments);
+      if (args == null) continue;
+      if (external && !route.external)
+        throw StateError('External access denied: ${route.target.id}');
+      for (final entry in uri.queryParametersAll.entries) {
+        if (args.containsKey(entry.key) || entry.value.length != 1)
+          throw ArgumentError('Repeated parameter: ${entry.key}');
+        args[entry.key] = entry.value.single;
+      }
+      return (id: route.target.id, args: route.target.validate(args, true));
+    }
+    throw StateError('Unknown route path: ${uri.path}');
+  }
+
+  Future<void> authorize(String id, Map<String, dynamic> input) async {
+    final target = _routes[id] ?? (throw StateError('Unknown route: $id'));
+    await _check(target, target.validate(input, true));
+  }
+
+  Future<void> _check(_Target target, _Args args) async {
+    for (final check in _plan(target)) {
+      if (!await check(args)) throw StateError('Guard denied: ${target.id}');
+    }
+  }
+
+  Future<Object?> _dispatch(
+    _Target target,
+    _Args input, {
+    bool url = false,
+  }) async {
+    final args = target.validate(input, url);
+    await _check(target, args);
+    return target.handler(args);
+  }
+}

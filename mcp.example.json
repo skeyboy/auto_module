@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "auto-module": {
+      "command": "/Users/lee/Desktop/auto_module/bin/gx-mcp",
+      "args": ["/absolute/path/to/generated_app"]
+    }
+  }
+}

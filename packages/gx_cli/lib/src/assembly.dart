@@ -66,6 +66,7 @@ Future<void> assemble(
       modules.where((m) => strings(m['targets']).contains(app)).toList(),
     );
   }
+  await prepareContracts(pr, modules, check);
   if (pr.single) {
     routerSource(pr, pr.root.path, modules, check);
   } else {
@@ -87,6 +88,7 @@ Future<void> assemble(
       await process(dir, 'dart', ['run', 'build_runner', 'build']);
     }
   }
+  contractSource(pr, modules, check);
   for (final app in pr.apps) {
     final selected = validateGraph(
       modules.where((m) => strings(m['targets']).contains(app)).toList(),
@@ -160,25 +162,50 @@ Future<void> assemble(
       }
       body.writeln('    }),');
     }
+    final builtins =
+        needed
+            .where(
+              (g) =>
+                  g == 'signed_in' ||
+                  g.startsWith('role_') ||
+                  g.startsWith('permission_'),
+            )
+            .toList()
+          ..sort();
+    if (builtins.any(guards.contains))
+      throw StateError('Reserved permission guard');
+    guards.addAll(builtins);
     if (!guards.containsAll(needed))
       throw StateError('$app: missing guards ${needed.difference(guards)}');
     final dir = pr.appDir(app);
     hostCore(pr, app, selected, manifest, check);
+    navigatorSource(pr, dir, manifest, check);
     generated(p.join(dir, 'lib/gx_app.dart'), '''$marker
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:gx_runtime/gx_runtime.dart';
+import 'package:gx_routing/gx_routing.dart';
+import 'gx_navigators.dart';
 import 'gx_di.dart';
 import 'gx_router.dart';
 $imports
+${pluginImports(pr)}
+${pluginWrapper(pr)}
 Future<GxAppRouter> bootstrapGx({GetIt? container, Widget? home}) async {
   final locator = container ?? GetIt.I;
   final registry = GxRegistry();
   final services = GxServices(locator);
-  final router = GxAppRouter(registry, home: home);
+  if(!locator.isRegistered<GxSession>()) {
+    locator.registerSingleton<GxSession>(GxSession(),dispose:(session)=>session.dispose());
+  }
+  final session=locator<GxSession>();
+  installSessionGuards(registry,session,${jsonEncode(builtins)});
+  final router = GxAppRouter(registry, session, home: home);
+  registerNavigators(locator,router);
   locator.registerSingleton<RootStackRouter>(router);
   locator.registerSingleton<GxRegistry>(registry);
+${pluginSetup(pr)}
   await configureGx(locator);
   installModules([
 $body  ], services, registry);

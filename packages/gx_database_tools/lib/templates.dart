@@ -1,7 +1,7 @@
 part of 'gx_database_tools.dart';
 
 const _pubspec = '''name: gx_database
-version: 0.1.0
+version: 0.2.0
 publish_to: none
 environment:
   sdk: ^3.12.0
@@ -18,7 +18,7 @@ hooks:
       source: system
 ''';
 
-String _table(String t) =>
+String _table(String t, Map<String, String> fields) =>
     '''part of '../../../gx_database.dart';
 
 @DataClassName('${_type(t)}Row')
@@ -26,7 +26,7 @@ class ${_type(t)} extends Table {
   @override
   String get tableName => '$t';
 
-  IntColumn get id => integer().autoIncrement()();
+  IntColumn get id => integer().autoIncrement()();${fields.entries.map(_getter).join()}
 }
 ''';
 String _dao(String t) =>
@@ -39,8 +39,8 @@ class ${_type(t)}Dao extends DatabaseAccessor<GxDatabase> with _\$${_type(t)}Dao
   Future<List<${_type(t)}Row>> all() => select(${_type(t)[0].toLowerCase()}${_type(t).substring(1)}).get();
 }
 ''';
-String _sql(String t) =>
-    'CREATE TABLE "$t" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT)';
+String _sql(String t, [Map<String, String> fields = const {}]) =>
+    'CREATE TABLE "$t" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT${fields.entries.map((e) => ', "${e.key}" ${_types[e.value]} NULL').join()})';
 String _database(_Schema s) {
   final parts = [
     for (final e in s.tables.entries)
@@ -48,13 +48,14 @@ String _database(_Schema s) {
     for (final t in s.daos) "part 'src/features/${s.tables[t]}/${t}_dao.dart';",
   ];
   final steps = <String>[];
+  final layout = <String, Map<String, String>>{};
   var v = 0;
   for (final e in s.releases.entries) {
     v++;
     if (v == 1) continue;
     steps.add('''        if (from < $v && to >= $v) {
           // ${e.key}
-${e.value.map((t) => "          await customStatement('${_sql(t)}');").join('\n')}
+${e.value.map((op) => _migration(layout, op)).join('\n')}
         }''');
   }
   return '''import 'package:drift/drift.dart';
@@ -77,7 +78,7 @@ class GxDatabase extends _\$GxDatabase {
     onUpgrade: (m, from, to) async {
       if (from < 1 || from >= to) throw StateError('Unsupported migration');
       await transaction(() async {
-${steps.join('\n')}
+${steps.join('\n')}${s.custom ? "\n        await customStatement('PRAGMA user_version = $v');" : ''}
       });
     },
   );

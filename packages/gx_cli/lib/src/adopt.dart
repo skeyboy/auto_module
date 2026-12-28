@@ -64,6 +64,7 @@ Future<void> adopt(Directory root, bool dry, bool offline) async {
     for (final rel in [
       'gx_manifest.json',
       'lib/gx_app.dart',
+      'lib/gx_navigators.dart',
       'lib/gx_di.dart',
       'lib/gx_di.config.dart',
       'lib/gx_router.dart',
@@ -111,6 +112,7 @@ Future<void> adopt(Directory root, bool dry, bool offline) async {
       for (final rel in [
         'gx_manifest.json',
         'lib/gx_app.dart',
+        'lib/gx_navigators.dart',
         'lib/gx_di.dart',
         'lib/gx_di.config.dart',
         'lib/gx_router.dart',

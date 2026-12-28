@@ -20,7 +20,7 @@ try:
         reply=json.loads(proc.stdout.readline())
         assert reply['id']==index and 'result' in reply, reply
         result=reply['result']
-        if index==2: assert {t['name'] for t in result['tools']}=={'gx_modules','gx_routes','gx_doctor','gx_migration_plan'},reply
+        if index==2: assert {t['name'] for t in result['tools']}=={'gx_modules','gx_routes','gx_doctor','gx_migration_plan','gx_conversion_plan'},reply
         if index==3: assert not result.get('isError') and isinstance(json.loads(result['content'][0]['text']),list),reply
     print('MCP initialize, list tools and modules OK')
 finally:

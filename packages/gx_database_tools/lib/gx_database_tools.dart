@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 part 'templates.dart';
+part 'fields.dart';
 
 String _name(String value) {
   if (!RegExp(r'^[a-z][a-z0-9]*(_[a-z][a-z0-9]*)*$').hasMatch(value) ||
@@ -18,6 +19,22 @@ class _Schema {
   final Map<String, String> tables;
   final List<String> daos;
   final Map<String, List<String>> releases;
+  final draft = <String>[];
+  bool get custom => releases.values.expand((v) => v).any(_operation);
+  _Layout layout([String? through]) {
+    final result = <String, Map<String, String>>{};
+    for (final e in releases.entries) {
+      for (final op in e.value) {
+        _apply(result, op);
+      }
+      if (e.key == through) return result;
+    }
+    for (final op in pending) {
+      _apply(result, op);
+    }
+    return result;
+  }
+
   _Schema(this.tables, this.daos, this.releases);
   factory _Schema.load(String text) {
     final json = jsonDecode(text) as Map;
@@ -28,6 +45,8 @@ class _Schema {
         (k, v) => MapEntry(_name(k), List<String>.from(v)),
       ),
     );
+    schema.draft.addAll(List<String>.from(json['draft'] ?? []));
+    if (!schema.draft.every(_operation)) throw StateError('Invalid draft');
     schema.tables.forEach((k, v) {
       _name(k);
       _name(v);
@@ -44,18 +63,23 @@ class _Schema {
     }
     return schema;
   }
-  Iterable<String> get published => releases.values.expand((v) => v);
-  List<String> get pending =>
-      tables.keys.where((t) => !published.contains(t)).toList();
+  Iterable<String> get published =>
+      releases.values.expand((v) => v).where((v) => !_operation(v));
+  List<String> get pending => [
+    ...tables.keys.where((t) => !published.contains(t)),
+    ...draft,
+  ];
   Map<String, String> files() => {
     'gx.json':
-        '${const JsonEncoder.withIndent('  ').convert({'tables': tables, 'daos': daos, 'releases': releases})}\n',
+        '${const JsonEncoder.withIndent('  ').convert({'tables': tables, 'daos': daos, 'releases': releases, if (draft.isNotEmpty) 'draft': draft})}\n',
     'lib/gx_database.dart': _database(this),
     for (final t in tables.keys)
-      'lib/src/features/${tables[t]}/$t.dart': _table(t),
+      'lib/src/features/${tables[t]}/$t.dart': _table(t, layout()[t]!),
     for (final t in daos)
       'lib/src/features/${tables[t]}/${t}_dao.dart': _dao(t),
-    'test/migration_test.dart': _verification(this),
+    'test/migration_test.dart': custom
+        ? _fieldVerification(this)
+        : _verification(this),
   };
 }
 
@@ -101,7 +125,8 @@ Future<void> runDatabase(Directory root, List<String> args) async {
 
   check(before);
   // Drift serializes the SQLite DDL independently of the migration template.
-  void checkSnapshot(File source, Iterable<String> names) {
+  void checkSnapshot(File source, _Layout layout) {
+    final names = layout.keys;
     final snapshot = jsonDecode(source.readAsStringSync()) as Map;
     final actual = <String, String>{
       for (final item in (snapshot['fixed_sql'] as List? ?? []))
@@ -112,18 +137,19 @@ Future<void> runDatabase(Directory root, List<String> args) async {
         names.any(
           (t) =>
               actual[t] !=
-              "${_sql(t).replaceFirst('CREATE TABLE ', 'CREATE TABLE IF NOT EXISTS ')};",
+              "${_sql(t, layout[t]!).replaceFirst('CREATE TABLE ', 'CREATE TABLE IF NOT EXISTS ')};",
         )) {
       throw StateError('Unsupported Drift snapshot: ${source.path}');
     }
   }
 
   if (!init) {
-    final names = <String>[];
     var v = 0;
-    for (final batch in schema.releases.values) {
-      names.addAll(batch);
-      checkSnapshot(file('drift_schemas/drift_schema_v${++v}.json'), names);
+    for (final release in schema.releases.keys) {
+      checkSnapshot(
+        file('drift_schemas/drift_schema_v${++v}.json'),
+        schema.layout(release),
+      );
     }
   }
   var publish = init;
@@ -131,12 +157,29 @@ Future<void> runDatabase(Directory root, List<String> args) async {
   switch (args) {
     case ['init']:
       break;
-    case ['add', final kind, final t, '--module', final module]:
+    case ['add', 'column', final table, final spec]:
+      schema.draft.add('add ${_name(table)} - $spec');
+    case ['map', 'column', final table, final old, '--to', final spec]:
+      schema.draft.add('map ${_name(table)} ${_name(old)} $spec');
+    case [
+      'add',
+      final kind,
+      final t,
+      '--module',
+      final module,
+      ...final fields,
+    ]:
       _name(t);
       _name(module);
       if (kind == 'table' && !schema.tables.containsKey(t)) {
         schema.tables[t] = module;
+        for (var i = 0; i < fields.length; i += 2) {
+          if (fields[i] != '--column' || i + 1 == fields.length)
+            throw ArgumentError('Expected --column name:type');
+          schema.draft.add('add $t - ${fields[i + 1]}');
+        }
       } else if (kind == 'dao' &&
+          fields.isEmpty &&
           schema.tables[t] == module &&
           !schema.daos.contains(t)) {
         schema.daos.add(t);
@@ -147,13 +190,16 @@ Future<void> runDatabase(Directory root, List<String> args) async {
       stdout.writeln(
         schema.pending.isEmpty
             ? 'No changes'
-            : schema.pending.map((t) => '+ table $t').join('\n'),
+            : schema.pending
+                  .map((t) => _operation(t) ? t : '+ table $t')
+                  .join('\n'),
       );
       return;
     case ['migrate', 'create', final name]:
       if (schema.releases.containsKey(_name(name)) || schema.pending.isEmpty)
-        throw StateError('Expected new migration name and pending tables');
+        throw StateError('Expected new migration name and pending changes');
       schema.releases[name] = schema.pending;
+      schema.draft.clear();
       publish = true;
     case ['verify']:
       if (schema.pending.isNotEmpty)
@@ -161,9 +207,10 @@ Future<void> runDatabase(Directory root, List<String> args) async {
       verify = true;
     default:
       throw ArgumentError(
-        'Expected init, add table|dao NAME --module MODULE, diff, migrate create NAME or verify',
+        'Expected init, add table|dao NAME --module MODULE, add column TABLE NAME:TYPE, map column TABLE OLD --to NAME:TYPE, diff, migrate create NAME or verify',
       );
   }
+  schema.layout();
   final next = schema.files();
   if (init) next['pubspec.yaml'] = _pubspec;
   final version = schema.releases.length;
@@ -218,7 +265,7 @@ Future<void> runDatabase(Directory root, List<String> args) async {
           'lib/gx_database.dart',
           candidate.path,
         ]);
-        checkSnapshot(candidate, schema.published);
+        checkSnapshot(candidate, schema.layout());
         if (publish) {
           file(dump).parent.createSync();
           candidate.renameSync(file(dump).path);

@@ -1,0 +1,5 @@
+name: gx_core
+version: 0.2.0
+publish_to: none
+environment:
+  sdk: ^3.12.0

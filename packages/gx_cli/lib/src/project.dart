@@ -141,9 +141,8 @@ Future<void> create(Directory cwd, String name, ArgResults opts) async {
   final single = opts.option('layout') == 'single';
   validateApps(apps, single);
   final root = Directory(p.join(cwd.path, name));
-  if (FileSystemEntity.typeSync(root.path) != FileSystemEntityType.notFound)
-    throw StateError('Destination exists: ${root.path}');
-  root.createSync();
+  if (!root.existsSync() || root.listSync().isNotEmpty)
+    throw StateError('Expected reserved project directory');
   for (final app in apps) {
     final dir = single ? root.path : p.join(root.path, 'apps', app);
     Directory(dir).createSync(recursive: true);

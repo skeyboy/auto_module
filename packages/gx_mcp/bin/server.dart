@@ -26,7 +26,7 @@ base class GxServer extends MCPServer with ToolsSupport {
   bool busy = false;
   GxServer(super.channel, this.root, bool write, bool build)
     : super.fromStreamChannel(
-        implementation: Implementation(name: 'auto-module', version: '0.1.0'),
+        implementation: Implementation(name: 'auto-module', version: '0.2.0'),
       ) {
     expose(
       'gx_modules',
@@ -56,6 +56,13 @@ base class GxServer extends MCPServer with ToolsSupport {
       [],
       (_) => ['migrate', '--dry-run'],
     );
+    expose(
+      'gx_conversion_plan',
+      'Preview legacy route conversion for an adopted project.',
+      [],
+      [],
+      (_) => ['convert', '--dry-run'],
+    );
     if (write) {
       expose(
         'gx_add_module',
@@ -68,8 +75,15 @@ base class GxServer extends MCPServer with ToolsSupport {
         'gx_add_page',
         'Create an internal page. name is module.page. param is id:int, query is q:String?.',
         ['name'],
-        ['path', 'param', 'query', 'guard'],
+        ['path', 'param', 'query', 'guard', 'tab'],
         (a) => ['add', 'page', a['name']!],
+      );
+      expose(
+        'gx_add_login',
+        'Create a parameterless login page for the guarded return flow.',
+        ['name'],
+        [],
+        (a) => ['add', 'page', a['name']!, '--login'],
       );
       expose(
         'gx_add_action',

@@ -1,6 +1,17 @@
-# auto_module · GX 0.1
+# auto_module · GX 0.2.0
 
 Flutter 模块化工程基座。`gx create` 和 `gx migrate` 都会配置 **get_it + injectable + auto_route**、各自生成器、GX builder 与运行时。支持 Flutter 单包和 Pub Workspace；框架包独立维护依赖，生成项目通过相对 path 引用框架，移动目录后请同步调整路径。当前为源码分发版本。
+
+## 0.2.0 新增
+
+[模块契约、导航、权限与回跳](docs/03-v02.md) · [按需插件](docs/04-plugins.md) · [历史路由转换](packages/gx_legacy/README.md) · [监听与回滚](packages/gx_operations/README.md)
+
+- `gx generate` 生成独立 `<name>_contracts` 包，应用按端实现并注册 `<Module>Navigator`，无需业务模块互相依赖。`gx watch` 或 `gx generate --watch` 持续更新。
+- `gx add page <module.name> --tab 标签` 声明 Tab；`--login` 声明登录页。`--guard signed_in`、`role_admin`、`permission_buy` 绑定会话权限。具体登录和服务端鉴权由业务实现。
+- `gx add network`、`gx add l10n`、`gx add state` 按需安装 Dio、中英文本地化和 Riverpod。执行 `gx generate` 后由 `gxApp(router)` 挂载。0.1 入口如手工调用 MaterialApp.router，请替换为 `runApp(gxApp(router));`；CLI 不强改手写入口。
+- `gx migrate` 后可先执行 `gx convert --dry-run`，再 `gx convert` 和 `gx generate`。单包静态路由生成适配器且默认拒绝访问，workspace 仅输出扫描报告。旧路由权限必须人工复核。
+- `gx db add column users title:text` 新增字段，`gx db map column users title --to name:text` 显式映射。支持可空字段、改名与无损整数/文本转换。详见 [数据库包说明](packages/gx_database_tools/README.md)。
+- 建议在独立分支升级，首次构建前备份。普通写命令采用内存快照回滚，不要并发编辑；watch 仅回滚派生文件，详见操作包 README。
 
 ## 安装与新建
 
@@ -44,4 +55,4 @@ flutter run -t lib/main_gx.dart   # workspace 先 cd apps/mobile 或 apps/deskto
 - 参考：[路由优化](docs/reference/05-routing-optimization.md) · [架构原理](docs/reference/06-architecture-principles.md) · [路由体系](docs/reference/07-routing-architecture.md)
 - 包：[Runtime](packages/gx_runtime/README.md) · [Builder](packages/gx_builder/README.md) · [Drift](packages/gx_database_tools/README.md)
 
-各包内执行 `dart analyze` 和 `dart test`（有 test 时）。`./tool/integration.sh` 构建双端与单包示例；`./tool/migration.sh` 迁移真实 Flutter 模板并做导航测试。两者均使用临时目录，MCP 测试需要 Python 3。可设置 `GX_OFFLINE=1`。未在本仓库安装全局 CLI 或修改 AI 客户端配置。
+各包内执行 `dart analyze` 和 `dart test`（Flutter 包使用 `flutter test`）。`./tool/v02.sh` 验证两端 Shell、Navigator 与会话，`./tool/legacy_plugins.sh` 验证旧路由、插件与失败回滚。`./tool/integration.sh` 构建双端与单包示例；`./tool/migration.sh` 迁移真实 Flutter 模板并做导航测试。两者均使用临时目录，MCP 测试需要 Python 3。可设置 `GX_OFFLINE=1`。未在本仓库安装全局 CLI 或修改 AI 客户端配置。

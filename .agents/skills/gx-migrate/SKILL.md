@@ -7,3 +7,5 @@ description: 将已有 Flutter 单包或 apps/mobile、apps/desktop workspace �
 2. 明确本次会写哪些 pubspec、派生入口和生成物。获得授权且工程可信后运行 `gx migrate`。不要强行覆盖旧版生成器依赖或重置 GetIt。若原项目有复杂启动逻辑，保留原 bootstrap 并显式协调原初始化与 GX 路由；需要隔离时使用 `bootstrapGx(container: GetIt.asNewInstance())`。
 3. 检查 `lib/main_gx.dart`、`lib/gx_di.config.dart` 和 `gx_manifest.json`；给旧模块逐个迁移，不将旧目录当作 GX 源文件。验证旧入口没有被更改，新增 @injectable 实例能解析，AutoRoute 强类型 push 和 path 都通过相同 Guard。运行 `gx doctor --check`、`flutter analyze`、原应用测试及 `flutter run -t lib/main_gx.dart`（有设备时）。
 4. 回报实际运行的检查；不要把“生成平行入口”描述成所有历史业务已自动转换。切换生产入口前需要单独审核原有初始化、鉴权、原生深链和 Tab 行为。
+
+0.2.0：接管后先执行 `gx convert --dry-run`，核对路由冲突和权限，再按授权运行 `gx convert` 并 `gx generate`。只生成安全子集，workspace 仅扫描报告；禁止为通过测试移除 legacy_review。

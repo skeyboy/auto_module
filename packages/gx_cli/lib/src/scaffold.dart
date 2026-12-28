@@ -7,7 +7,7 @@ import 'gx_app.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final router = await bootstrapGx();
-  runApp(MaterialApp.router(routerConfig: router.gxConfig()));
+  runApp(gxApp(router));
 }
 """;
 String routePath(String value) {
@@ -185,7 +185,23 @@ Future<String> ${camel(base)}(${fields.isEmpty ? '' : '{$fields}'}) async => '$n
       page ? 'pages' : 'actions',
       '$base.dart',
     );
+    final label = opts.option('tab');
+    final login = opts.flag('login');
+    if (label != null || login) {
+      if (!page ||
+          params.isNotEmpty ||
+          label != null && login ||
+          label != null && label.trim().isEmpty)
+        throw FormatException('Tab/login needs a parameterless page');
+      if (login &&
+          (ids('guard').isNotEmpty || strings(module['guards']).isNotEmpty))
+        throw FormatException('Login route must be public');
+    }
     fresh(file, text);
+    final yaml = p.join(pr.moduleDir(mod), 'module.yaml');
+    if (label != null)
+      update(yaml, ['tabs'], {...?module['tabs'] as Map?, member: label});
+    if (login) update(yaml, ['login'], member);
     await process(pr.root.path, 'dart', ['format', file]);
   } else {
     throw FormatException('Unknown feature: $kind');

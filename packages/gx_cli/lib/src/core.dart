@@ -100,6 +100,27 @@ Future<void> configureGx(GetIt locator) async {
       }
       return (a['path'] as String).compareTo(b['path']);
     });
+  final labels = <String, String>{};
+  String? login;
+  for (final m in modules) {
+    final id = m['id'];
+    for (final tab in (m['tabs'] as Map? ?? {}).entries) {
+      labels['$id.${tab.key}'] = tab.value as String;
+    }
+    if (m['login'] != null) {
+      if (login != null) throw StateError('Multiple login routes in $app');
+      login = '$id.${m['login']}';
+    }
+  }
+  final order = pr.config['tabs']?[app] != null
+      ? strings(pr.config['tabs'][app])
+      : labels.keys.toList();
+  if (order.toSet().length != order.length ||
+      !labels.keys.toSet().containsAll(order) ||
+      order.length == 1)
+    throw StateError('Expected zero or at least two unique tab IDs for $app');
+  final tabEntries = <String, String>{};
+  String? loginPath;
   for (final row in pages) {
     final String id = row['id'];
     final mod = identifier(id.split('.').first);
@@ -113,54 +134,45 @@ Future<void> configureGx(GetIt locator) async {
       routeImports.writeln(
         "import '${pr.single ? 'gx_routes.dart' : 'package:${pr.package(mod)}/gx_routes.dart'}' as $alias;",
       );
-    routes.writeln(
-      "    AutoRoute(page: $alias.$name.page, path: '${row['path']}', fullMatch: true, guards: [policy('$id')]),",
-    );
+    if (id == login) {
+      if ((row['guards'] as List).isNotEmpty ||
+          (row['params'] as Map).isNotEmpty ||
+          order.contains(id))
+        throw StateError(
+          'Login must be a public, argument-free standalone page',
+        );
+      loginPath = row['path'];
+    }
+    if (order.contains(id)) {
+      if ((row['params'] as Map).isNotEmpty ||
+          id == order.first && (row['guards'] as List).isNotEmpty)
+        throw StateError(
+          'Tabs cannot have parameters; first tab must be public',
+        );
+      final label = jsonEncode(labels[id]).replaceAll(r'$', r'\$');
+      tabEntries[id] = "GxTab('$id',$label,'${row['path']}',$alias.$name.page)";
+    } else {
+      routes.writeln(
+        "    AutoRoute(page: $alias.$name.page, path: '${row['path']}', fullMatch: true, guards: [policy('$id')]),",
+      );
+    }
   }
-  final hasRoot = pages.any((page) => page['path'] == '/');
-  if (hasRoot)
+  if (login != null && loginPath == null ||
+      !tabEntries.keys.toSet().containsAll(order))
+    throw StateError('Missing configured login/tab page for $app');
+  if (pages.any((page) => page['path'] == '/'))
     throw FormatException('The root / is reserved for the host landing page');
-  generated(p.join(dir, 'lib/gx_router.dart'), '''$marker
+  generated(p.join(dir, 'lib/gx_router.dart'), """$marker
 import 'package:auto_route/auto_route.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:gx_runtime/gx_runtime.dart';
+import 'package:gx_routing/gx_routing.dart';
 $routeImports
-class GxAppRouter extends RootStackRouter {
-  GxAppRouter(this.registry, {this.home});
-  final GxRegistry registry;
-  final Widget? home;
-
-  AutoRouteGuard policy(String id) => AutoRouteGuard.simple((resolver, router) async {
-    final match = resolver.route;
-    var allowed = false;
-    try {
-      final path = match.params.rawMap;
-      final query = match.queryParams.rawMap;
-      if (!query.keys.any(path.containsKey)) {
-        await registry.authorize(id, {...path, ...query});
-        allowed = true;
-      }
-    } catch (_) {
-      // Fail closed. Permission checks never instantiate a page.
-    }
-    resolver.next(allowed);
-  });
-
-  RouterConfig<UrlState> gxConfig() => config(deepLinkBuilder: (link) {
-    if (link.uri.path == '/') return link;
-    try {
-      registry.resolvePath(link.uri.toString(), external: true);
-      return link;
-    } catch (_) {
-      return link.initial ? DeepLink.defaultPath : DeepLink.none;
-    }
-  });
-
+class GxAppRouter extends GxRouter {
+  GxAppRouter(super.registry, super.session, {super.home}) : super(desktop: ${app == 'desktop'}, loginPath: ${jsonEncode(loginPath)});
   @override
-  List<AutoRoute> get routes => [
-${hasRoot ? '' : '''    NamedRouteDef(name: 'GxLanding', path: '/', initial: true,
-        builder: (_, data) => home ?? const Scaffold(body: Center(child: Text('GX · Ready')))),'''}
+  List<GxTab> get tabs => [${order.map((id) => tabEntries[id]).join(', ')}];
+  @override
+  List<AutoRoute> get pages => [
 $routes  ];
 }
-''', check);
+""", check);
 }

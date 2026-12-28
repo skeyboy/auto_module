@@ -195,6 +195,7 @@ Uri _uri(String path) {
 }
 
 class GxRegistry {
+  int Function()? sessionRevision;
   final _routes = <String, _Target>{};
   final _paths = <_Route>[];
   final _actions = <String, _Target>{};
@@ -300,8 +301,11 @@ class GxRegistry {
   }
 
   Future<void> _check(_Target target, _Args args) async {
+    final revision = sessionRevision?.call();
     for (final check in _plan(target)) {
       if (!await check(args)) throw StateError('Guard denied: ${target.id}');
+      if (revision != sessionRevision?.call())
+        throw StateError('Session changed during authorization');
     }
   }
 

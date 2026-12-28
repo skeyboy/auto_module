@@ -121,6 +121,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.2.0"
+  gx_contract_validator:
+    dependency: "direct main"
+    description:
+      path: "../gx_contract_validator"
+      relative: true
+    source: path
+    version: "0.2.0"
   gx_database_tools:
     dependency: "direct main"
     description:

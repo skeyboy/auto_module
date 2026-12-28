@@ -1,15 +1,29 @@
 import 'dart:async';
 
 import 'package:get_it/get_it.dart';
+part 'src/parameters.dart';
+part 'src/bootstrap.dart';
 
 /// A typed service facade backed by the host locator or an isolated GetIt instance.
 class GxServices {
   GxServices([GetIt? locator]) : locator = locator ?? GetIt.asNewInstance();
   final GetIt locator;
+  List<FutureOr<void> Function()>? _undo;
+
   /// Registers one singleton for type [T]; duplicate bindings throw a StateError.
   void register<T extends Object>(T value) {
     if (locator.isRegistered<T>()) throw StateError('Duplicate service: $T');
     locator.registerSingleton<T>(value);
+    final undo = _undo;
+    if (undo == null) return;
+    final binding = locator.findFirstObjectRegistration<T>();
+    undo.add(() {
+      // Don't remove a replacement registered directly by the host.
+      if (binding != null &&
+          identical(binding, locator.findFirstObjectRegistration<T>())) {
+        return locator.unregister<T>();
+      }
+    });
   }
 
   /// Returns the registered service or throws a StateError if no binding exists.
@@ -33,6 +47,8 @@ class GxModule {
 }
 
 /// Validate the whole capability graph before invoking any installer.
+/// Synchronous failures restore the registry and undo [GxServices.register]
+/// on the supplied facade, not direct locator mutations or external effects.
 void installModules(
   List<GxModule> modules,
   GxServices services,
@@ -70,8 +86,25 @@ void installModules(
       available.addAll(m.provides);
     }
   }
-  for (final m in order) {
-    m.install(services, registry);
+  final restore = registry._checkpoint();
+  final parent = services._undo;
+  final undo = services._undo = <FutureOr<void> Function()>[];
+  try {
+    for (final m in order) {
+      m.install(services, registry);
+    }
+    parent?.addAll(undo);
+  } catch (_) {
+    services._undo = null;
+    for (final remove in undo.reversed) {
+      // GetIt unbinds before awaiting disposal. Cleanup errors must not
+      // mask the original failure or prevent the remaining removals.
+      Future<void>.sync(remove).ignore();
+    }
+    restore();
+    rethrow;
+  } finally {
+    services._undo = parent;
   }
 }
 
@@ -86,15 +119,19 @@ class _Target {
     List<String> guards,
     Map<String, String> params,
     this.handler,
-  ) : guards = List.unmodifiable(guards),
+    GxParameters options,
+  ) : options = options._freeze(params, id),
+      guards = List.unmodifiable(guards),
       params = Map.unmodifiable(params) {
-    for (final type in params.values) {
+    for (final MapEntry(key: key, value: type) in params.entries) {
+      if (this.options.enums.containsKey(key)) continue;
       if (!const {
         'String',
         'int',
         'bool',
         'double',
         'num',
+        'List<String>',
       }.contains(_base(type)))
         throw ArgumentError('Unsupported type: $type');
     }
@@ -103,6 +140,7 @@ class _Target {
   final List<String> guards;
   final Map<String, String> params;
   final _Handler handler;
+  final GxParameters options;
 
   String _base(String type) =>
       type.endsWith('?') ? type.substring(0, type.length - 1) : type;
@@ -114,9 +152,18 @@ class _Target {
     }
     final result = <String, dynamic>{};
     for (final MapEntry(key: name, value: type) in params.entries) {
-      final value = input[name];
+      if (!input.containsKey(name) && options.requiredKeys.contains(name))
+        throw ArgumentError('Missing required parameter $id.$name');
+      final value = input.containsKey(name)
+          ? input[name]
+          : options.defaults[name];
       if (value == null && type.endsWith('?')) {
         result[name] = null;
+        continue;
+      }
+      if (options.enums.containsKey(name) ||
+          options.separators.containsKey(name)) {
+        result[name] = options._decode(name, value, url);
         continue;
       }
       final parsed = switch (_base(type)) {
@@ -153,6 +200,8 @@ class _Route {
       if (name.isEmpty ||
           type == null ||
           type.endsWith('?') ||
+          type == 'List<String>' ||
+          target.options.defaults.containsKey(name) ||
           !bound.add(name))
         throw ArgumentError('Invalid path binding: $segment');
     }
@@ -208,6 +257,33 @@ class GxRegistry {
   final _guards = <String, _Guard>{};
   final _defaults = <String, List<String>>{};
 
+  void Function() _checkpoint() {
+    final revision = sessionRevision;
+    final routes = Map.of(_routes);
+    final paths = List.of(_paths);
+    final actions = Map.of(_actions);
+    final guards = Map.of(_guards);
+    final defaults = _defaults.map((k, v) => MapEntry(k, List.of(v)));
+    return () {
+      sessionRevision = revision;
+      _routes
+        ..clear()
+        ..addAll(routes);
+      _paths
+        ..clear()
+        ..addAll(paths);
+      _actions
+        ..clear()
+        ..addAll(actions);
+      _guards
+        ..clear()
+        ..addAll(guards);
+      _defaults
+        ..clear()
+        ..addAll(defaults);
+    };
+  }
+
   /// Registers a unique route ID and a non-ambiguous URL pattern.
   void addRoute({
     required String id,
@@ -216,9 +292,10 @@ class GxRegistry {
     required List<String> guards,
     required Map<String, String> params,
     required _Handler handler,
+    GxParameters options = const GxParameters(),
   }) {
     if (_routes.containsKey(id)) throw StateError('Duplicate route: $id');
-    final target = _Target(id, guards, params, handler);
+    final target = _Target(id, guards, params, handler, options);
     final route = _Route(target, external, path);
     if (_paths.any((p) => p.compare(route) == 0))
       throw StateError('Ambiguous route: $path');
@@ -233,9 +310,10 @@ class GxRegistry {
     required List<String> guards,
     required Map<String, String> params,
     required _Handler handler,
+    GxParameters options = const GxParameters(),
   }) {
     if (_actions.containsKey(id)) throw StateError('Duplicate action: $id');
-    _actions[id] = _Target(id, guards, params, handler);
+    _actions[id] = _Target(id, guards, params, handler, options);
   }
 
   /// Registers a named check and its ordered prerequisites.
@@ -254,15 +332,29 @@ class GxRegistry {
   List<_Check> _plan(_Target target) {
     final visiting = <String>{}, done = <String>{};
     final checks = <_Check>[];
-    void visit(String id) {
+    final stack = <(String, Iterator<String>)>[];
+    void enter(String id) {
       if (done.contains(id)) return;
-      if (!visiting.add(id))
+      if (!visiting.add(id)) {
         throw StateError('Guard dependency cycle: $visiting -> $id');
+      }
       final guard = _guards[id] ?? (throw StateError('Missing guard: $id'));
-      guard.dependencies.forEach(visit);
-      visiting.remove(id);
-      done.add(id);
-      checks.add(guard.check);
+      stack.add((id, guard.dependencies.iterator));
+    }
+
+    void visit(String root) {
+      enter(root);
+      while (stack.isNotEmpty) {
+        final (id, dependencies) = stack.last;
+        if (dependencies.moveNext()) {
+          enter(dependencies.current);
+        } else {
+          stack.removeLast();
+          visiting.remove(id);
+          done.add(id);
+          checks.add(_guards[id]!.check);
+        }
+      }
     }
 
     for (final entry in _defaults.entries) {
@@ -275,6 +367,7 @@ class GxRegistry {
   /// Runs the named route handler after validation. This does not push a Flutter page.
   Future<Object?> open(String id, {_Args args = const {}}) async =>
       _dispatch(_routes[id] ?? (throw StateError('Unknown route: $id')), args);
+
   /// Executes an action with typed arguments after its guards allow access.
   Future<Object?> invoke(String id, {_Args args = const {}}) async => _dispatch(
     _actions[id] ?? (throw StateError('Unknown action: $id')),
@@ -307,6 +400,13 @@ class GxRegistry {
     }
     throw StateError('Unknown route path: ${uri.path}');
   }
+
+  /// Decodes AutoRoute fields without running handlers. The host must first authorize navigation.
+  Map<String, dynamic> decodeRoute(String id, Map<String, dynamic> input) =>
+      (_routes[id] ?? (throw StateError('Unknown route: $id'))).validate(
+        input,
+        true,
+      );
 
   /// Validates arguments and guards without invoking the page constructor.
   Future<void> authorize(String id, Map<String, dynamic> input) async {

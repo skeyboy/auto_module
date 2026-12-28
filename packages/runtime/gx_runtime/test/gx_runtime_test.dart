@@ -1,5 +1,11 @@
+import 'package:get_it/get_it.dart';
 import 'package:gx_runtime/gx_runtime.dart';
 import 'package:test/test.dart';
+
+class _BrokenCleanup implements Disposable {
+  @override
+  Future<void> onDispose() async => throw StateError('cleanup failed');
+}
 
 void main() {
   late GxRegistry r;
@@ -81,6 +87,74 @@ void main() {
     handler: (a) async {
       log.add('action');
       return a['id'];
+    },
+  );
+  test(
+    'sync installer failure restores existing state and permits retry',
+    () async {
+      final failure = StateError('installer failed');
+      final revision = () => 7;
+      r.sessionRevision = revision;
+      services.register<num>(1);
+      action('shop.old');
+      r.addRoute(
+        id: 'shop.home',
+        path: '/home',
+        external: false,
+        guards: [],
+        params: {},
+        handler: (_) => 'home',
+      );
+      r.addGuard('existing', (_) {
+        log.add('existing');
+        return true;
+      });
+      r.addModuleGuards('shop', ['existing']);
+      var fail = true;
+      final modules = [
+        GxModule(
+          id: 'a',
+          install: (s, registry) {
+            s.register<int>(1);
+            route();
+            registry.addGuard('owner', (_) => true);
+            registry.addModuleGuards('shop', ['owner']);
+            registry.sessionRevision = () => 8;
+          },
+        ),
+        GxModule(
+          id: 'b',
+          install: (s, registry) {
+            expect(s.get<int>(), 1);
+            s.register(_BrokenCleanup());
+            action('shop.new');
+            if (fail) throw failure;
+          },
+        ),
+      ];
+      expect(
+        () => installModules(modules, services, r),
+        throwsA(same(failure)),
+      );
+      expect(services.get<num>(), 1);
+      expect(services.locator.isRegistered<int>(), isFalse);
+      expect(services.locator.isRegistered<_BrokenCleanup>(), isFalse);
+      expect(r.sessionRevision, same(revision));
+      expect(() => r.resolvePath('/shop/1'), throwsStateError);
+      await expectLater(r.open('shop.item', args: {'id': 1}), throwsStateError);
+      await expectLater(
+        r.invoke('shop.new', args: {'id': 1}),
+        throwsStateError,
+      );
+      expect(await r.openPath('/home'), 'home');
+      expect(await r.invoke('shop.old', args: {'id': 1}), 1);
+      expect(log, ['existing', 'existing', 'action']);
+      fail = false;
+      installModules(modules, services, r);
+      expect(services.get<int>(), 1);
+      expect(r.sessionRevision!(), 8);
+      await r.openPath('/shop/1');
+      expect(await r.invoke('shop.new', args: {'id': 1}), 1);
     },
   );
   test(
@@ -189,6 +263,30 @@ void main() {
         'auth',
         'action',
       ]);
+    },
+  );
+  test(
+    'deep guard DAG preserves sibling order and skips shared nodes',
+    () async {
+      const depth = 30000;
+      route();
+      var count = 0;
+      for (var i = 0; i < depth; i++) {
+        r.addGuard(
+          'g$i',
+          (_) => count++ == i,
+          dependsOn: [if (i > 0) 'g${i - 1}'],
+        );
+      }
+      for (final id in ['a', 'b', 'owner']) {
+        r.addGuard(id, (_) {
+          log.add(id);
+          return true;
+        }, dependsOn: id == 'owner' ? ['b', 'a', 'b'] : ['g${depth - 1}']);
+      }
+      await r.openPath('/shop/1');
+      expect(count, depth);
+      expect(log, ['b', 'a', 'owner', 'route']);
     },
   );
   test('missing and cyclic guards fail before checks', () async {

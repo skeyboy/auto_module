@@ -24,27 +24,18 @@ void main() {
       }
 
       write('pubspec.yaml', '''
-name: gx_runtime
+name: fixture
 environment:
   sdk: ^3.12.0
 dependencies:
+  gx_runtime:
+    path: ${Directory.current.parent.parent.path}/runtime/gx_runtime
   gx_annotations:
     path: ${Directory.current.parent.parent.path}/runtime/gx_annotations
 dev_dependencies:
   gx_builder:
     path: ${Directory.current.path}
   build_runner: ^2.16.0
-''');
-      write('lib/gx_runtime.dart', '''
-class GxServices {}
-typedef Handler = Object? Function(Map<String,dynamic>);
-class GxRegistry {
-  late Handler route, action;
-  void addRoute({required String id, required String path, required bool external, required List<String> guards, required Map<String,String> params, required Handler handler}) { route = handler; }
-  void addAction({required String id, required List<String> guards, required Map<String,String> params, required Handler handler}) { action = handler; }
-  Future<Object?> open(String id,{Map<String,dynamic> args=const {}}) async => route(args);
-  Future<Object?> invoke(String id,{Map<String,dynamic> args=const {}}) async => action(args);
-}
 ''');
       write('lib/user_detail.dart', '''
 import 'package:gx_annotations/gx_annotations.dart';
@@ -56,6 +47,14 @@ class UserDetailPage {
 }
 @GxAction(module:'user',name:'refresh',guards:['auth'])
 Future<bool> refresh({bool force=true}) async => force;
+enum Status {active, hidden}
+@GxRoute(module:'user',name:'search',path:'/search',separators:{'tags':'|'})
+class SearchPage {
+ SearchPage({this.status,this.tags,this.page=1});
+ final Status? status;
+ final List<String>? tags;
+ final int page;
+}
 ''');
       await run(['pub', 'get', '--offline']);
       const build = ['run', 'build_runner', 'build'];
@@ -63,18 +62,26 @@ Future<bool> refresh({bool force=true}) async => force;
       final data = jsonDecode(
         file('lib/user_detail.gx.json').readAsStringSync(),
       );
-      expect(data[0], {
+      final rows = {for (final item in data as List) item['id']: item};
+      expect(rows.length, 3);
+      expect(rows['user.detail'], {
         'id': 'user.detail',
         'target': 'UserDetailPage',
         'path': '/users/:id',
+        'pathParams': ['id'],
         'kind': 'route',
         'external': false,
         'guards': ['auth'],
         'params': {'id': 'int', 'source': 'String?'},
         'required': ['id'],
       });
-      expect(data[1]['id'], 'user.refresh');
-      expect(data[1]['target'], 'refresh');
+      expect(rows['user.refresh']['id'], 'user.refresh');
+      expect(rows['user.refresh']['target'], 'refresh');
+      expect(rows['user.refresh']['defaults'], {'force': true});
+      expect(rows['user.search']['adapter'], 'user_detail.gx.dart');
+      expect(rows['user.search']['enums'], {
+        'status': ['active', 'hidden'],
+      });
       final outputSource = file('lib/user_detail.gx.dart').readAsStringSync();
       expect(outputSource, '${outputSource.trimRight()}\n');
       expect(file('lib/gx_runtime.gx.dart').existsSync(), isFalse);
@@ -84,7 +91,10 @@ import 'lib/user_detail.dart';
 import 'package:gx_runtime/gx_runtime.dart';
 Future<void> main() async {
   final registry = GxRegistry();
+  registry.addGuard('auth',(_)=>true);
   registerGxUserDetail(registry,GxServices());
+  final search=await registry.openPath('/search?status=active&tags=red%7Cblue') as SearchPage;
+  if(search.page!=1||search.status!=Status.active||search.tags!.last!='blue')throw StateError('codec error');
   final page = await openUserDetail(registry,id:7) as UserDetailPage;
   if (page.id != 7 || page.source != null || await invokeUserRefresh(registry) != true || await registry.invoke('user.refresh') != true) throw StateError('adapter error');
 }

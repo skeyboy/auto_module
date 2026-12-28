@@ -1,0 +1,15 @@
+name: gx_contract_validator
+description: Validate GX module capabilities, guard dependencies and route contracts before generating Flutter application hosts.
+version: 0.2.0
+publish_to: none
+topics:
+  - analyzer
+  - code-generation
+  - routing
+  - validation
+environment:
+  sdk: ^3.12.0
+dependencies:
+  analyzer: ^12.1.0
+dev_dependencies:
+  test: ^1.29.0

@@ -1,6 +1,7 @@
 library;
 
 import 'dart:convert';
+import 'package:gx_contract_validator/gx_contract_validator.dart' as contracts;
 import 'dart:io';
 import 'dart:isolate';
 import 'package:args/args.dart';
@@ -24,7 +25,7 @@ const usage = '''GX — Flutter application framework
   gx create <name> [--layout single|workspace] [--apps mobile,desktop]
   gx init --adopt [--dry-run] [--offline]  (alias: gx migrate)
   gx add module <id> [--targets mobile] [--requires session] [--provides session] [--guard auth] [--base /users]
-  gx add page <module.name> [--path /users/:id] [--param id:int] [--query 'q:String?'] [--guard auth] [--external] [--tab Label | --login]
+  gx add page <module.name> [--path /users/:id] [--param id:int] [--query 'q:String?'] [--query page:int=1] [--separator 'tags=|'] [--guard auth] [--external] [--tab Label | --login]
   gx add action <module.name> [--param id:int] [--guard auth]
   gx add guard <id> --module <id> [--depends-on auth]
   gx add database | gx db add table|dao <name> --module <id>
@@ -111,10 +112,11 @@ Future<void> _execute(List<String> argv, Directory root) async {
     'provides',
     'param',
     'query',
+    'separator',
     'guard',
     'depends-on',
   ]) {
-    parser.addMultiOption(opt);
+    parser.addMultiOption(opt, splitCommas: opt != 'separator');
   }
   if (argv.first == 'db') {
     Project(root);

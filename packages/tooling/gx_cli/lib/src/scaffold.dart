@@ -109,6 +109,21 @@ void registerGuard(GxRegistry registry, GxServices services) {
       orElse: () => throw StateError('Unknown module $mod'),
     );
     final params = <String, String>{};
+    final defaults = <String, Object>{};
+    final separators = <String, String>{};
+    for (final value in opts.multiOption('separator')) {
+      final split = value.indexOf('=');
+      if (split < 1) throw FormatException('Expected --separator tags=|');
+      final key = identifier(value.substring(0, split)),
+          delimiter = value.substring(split + 1);
+      if (delimiter.runes.length != 1 ||
+          delimiter.trim().isEmpty ||
+          separators.containsKey(key))
+        throw FormatException(
+          'Expected a unique, one-character separator for $key',
+        );
+      separators[key] = delimiter;
+    }
     final page = kind == 'page';
     final path = routePath(
       opts.option('path') ??
@@ -116,10 +131,13 @@ void registerGuard(GxRegistry registry, GxServices services) {
     );
     for (final key in ['param', 'query']) {
       for (final arg in opts.multiOption(key)) {
-        final bits = arg.split(':');
+        final pos = arg.indexOf('=');
+        final bits = (pos < 0 ? arg : arg.substring(0, pos)).split(':');
         if (bits.length != 2 ||
-            !RegExp(r'^(String|bool|int)\??$').hasMatch(bits.last))
-          throw FormatException('Expected name:String|int|bool (optional ?)');
+            !RegExp(r'^(String|bool|int|List<String>)\??$').hasMatch(bits.last))
+          throw FormatException(
+            'Expected name:String|int|bool|List<String> with optional ? or =default',
+          );
         final id = identifier(bits.first);
         if (params.containsKey(id) ||
             [
@@ -134,6 +152,31 @@ void registerGuard(GxRegistry registry, GxServices services) {
               'widget',
             ].contains(id))
           throw FormatException('Duplicate or reserved parameter $id');
+        final type = bits.last.replaceFirst(RegExp(r'\?$'), '');
+        if (type == 'List<String>' &&
+            (!separators.containsKey(id) || page && key == 'param'))
+          throw FormatException(
+            'List $id requires --separator and cannot be a path variable',
+          );
+        if (pos >= 0) {
+          final raw = arg.substring(pos + 1);
+          final value = switch (type) {
+            'String' => raw,
+            'int' => int.tryParse(raw, radix: 10),
+            'bool' => bool.tryParse(raw),
+            _ => null,
+          };
+          if (value == null || page && key == 'param')
+            throw FormatException('Invalid default for $id');
+          defaults[id] = value;
+        }
+        if (page &&
+            key == 'query' &&
+            !bits.last.endsWith('?') &&
+            !defaults.containsKey(id))
+          throw FormatException(
+            'AutoRoute query $id must be nullable or have a default',
+          );
         params[id] = bits.last;
       }
       if (key == 'param' && page) {
@@ -150,17 +193,21 @@ void registerGuard(GxRegistry registry, GxServices services) {
           );
       }
     }
+    if (separators.keys.any(
+      (k) => !(params[k]?.startsWith('List<String>') ?? false),
+    ))
+      throw FormatException('Unknown list parameter');
     final base = '${mod}_$member';
     final type = '${pascal(base)}Page';
     final common =
-        "module: '$mod', name: '$member', guards: ${jsonEncode(ids('guard'))}";
+        "module: '$mod', name: '$member', guards: ${jsonEncode(ids('guard'))}${separators.isEmpty ? '' : ', separators: ${dartLiteral(separators)}'}";
     String field(MapEntry<String, String> e) =>
         (page
             ? (path.split('/').contains(':${e.key}')
                   ? "@PathParam('${e.key}') "
                   : "@QueryParam('${e.key}') ")
             : '') +
-        "${e.value.endsWith('?') ? '' : 'required '}${page ? 'this.' : '${e.value} '}${e.key}";
+        "${e.value.endsWith('?') || defaults.containsKey(e.key) ? '' : 'required '}${page ? 'this.' : '${e.value} '}${e.key}${defaults.containsKey(e.key) ? ' = ${dartLiteral(defaults[e.key])}' : ''}";
     final fields = params.entries.map(field).join(', ');
     final text = page
         ? '''import 'package:material_ui/material_ui.dart';

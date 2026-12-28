@@ -11,6 +11,7 @@ environment:
 executables:
   gx-mcp: server
 dependencies:
-  dart_mcp: ^0.5.2
+  gx_mcp_protocol:
+    path: ../gx_mcp_protocol
   gx_cli:
     path: ../gx_cli

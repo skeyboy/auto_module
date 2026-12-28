@@ -59,6 +59,12 @@ String pluginSetup(Project pr) {
     if (selected.contains('state'))
       '''  if (!locator.isRegistered<gx_state.ProviderContainer>()) {
     locator.registerSingleton<gx_state.ProviderContainer>(gx_state.ProviderContainer(), dispose: (value) => value.dispose());
+  }
+  if (!locator.isRegistered<gx_state.GxModuleContainerRegistry>()) {
+    locator.registerSingleton<gx_state.GxModuleContainerRegistry>(
+      gx_state.GxModuleContainerRegistry(shared:locator<gx_state.ProviderContainer>()),
+      dispose: (value) => value.dispose(),
+    );
   }''',
   ].join('\n');
 }

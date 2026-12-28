@@ -14,10 +14,18 @@ jobs:
       - run: ./tool/bootstrap.sh
       - run: dart analyze tool/release.dart
       - run: ./tool/release.sh
+      - run: dart tool/catalog_test.dart
       - name: Analyze packages and test CLI
         run: |
           for manifest in packages/*/*/pubspec.yaml; do
             (cd "${manifest%/pubspec.yaml}" && dart analyze)
           done
           (cd packages/tooling/gx_cli && dart test)
+          for pkg in tooling/gx_contract_validator tooling/gx_mcp_protocol runtime/gx_runtime builders/gx_builder; do
+            (cd "packages/$pkg" && dart test)
+          done
+          for pkg in runtime/gx_routing plugins/gx_state; do
+            (cd "packages/$pkg" && flutter test --no-pub)
+          done
+      - run: ./tool/parameter_check.sh
       - run: ./example/check.sh

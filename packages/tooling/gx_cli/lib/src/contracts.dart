@@ -73,15 +73,27 @@ environment:
   }
 }
 
+String contractEnum(Map row, String key) =>
+    '${pascal((row['id'] as String).replaceAll('.', '_'))}${pascal(key)}Value';
+String dartLiteral(Object? value) => jsonEncode(value).replaceAll(r'$', r'\$');
 String methodSignature(Map row) {
   final method =
       'open${pascal(identifier((row['id'] as String).split('.').last))}';
   final params = Map<String, String>.from(row['params']);
+  final defaults = row['defaults'] as Map? ?? {};
+  final requiredKeys = strings(row['required'] ?? []);
   final args = params.entries
-      .map(
-        (e) =>
-            "${e.value.endsWith('?') ? '' : 'required '}${e.value} ${identifier(e.key)}",
-      )
+      .map((e) {
+        final key = identifier(e.key);
+        final nullable = e.value.endsWith('?');
+        final type = row['enums']?[key] != null
+            ? '${contractEnum(row, key)}${nullable ? '?' : ''}'
+            : e.value;
+        final required =
+            requiredKeys.contains(key) ||
+            !nullable && !defaults.containsKey(key);
+        return "${required ? 'required ' : ''}$type $key${defaults.containsKey(key) ? ' = ${dartLiteral(defaults[key])}' : ''}";
+      })
       .join(', ');
   return "Future<void> $method(${args.isEmpty ? '' : '{$args}'})";
 }
@@ -116,6 +128,18 @@ void contractSource(
     for (final entry in groupedPages(rows).entries) {
       final type = '${pascal(entry.key)}Navigator';
       if (!ids.add(type)) throw StateError('Duplicate contract $type');
+      for (final row in entry.value) {
+        for (final e in (row['enums'] as Map? ?? {}).entries) {
+          final name = contractEnum(row, e.key);
+          if (!ids.add(name)) throw StateError('Duplicate enum contract $name');
+          final values = strings(e.value);
+          if (values.any(
+            (v) => !RegExp(r'^[A-Za-z][A-Za-z0-9_]*$').hasMatch(v),
+          ))
+            throw FormatException('Invalid enum values for $name');
+          source.writeln("enum $name { ${values.join(', ')} }");
+        }
+      }
       source.writeln('abstract interface class $type {');
       for (final row in entry.value) {
         source.writeln('  ${methodSignature(row)};');
@@ -163,7 +187,21 @@ void navigatorSource(
         RegExp('Page\$'),
         'Route',
       );
-      final args = (row['params'] as Map).keys.map((s) => '$s: $s').join(', ');
+
+      final decoder = 'codec_${(row['id'] as String).replaceAll('.', '_')}';
+      if (row['enums'] != null)
+        imports.writeln("import '${adapterPath(pr, row)}' as $decoder;");
+      final params = Map<String, String>.from(row['params']);
+      final args = params.keys
+          .map((s) {
+            if (row['enums']?[s] != null) {
+              final value =
+                  "${params[s]!.endsWith('?') ? '$s == null ? null : ' : ''}$decoder.decode${row['target']}${pascal(s)}($s.name)";
+              return '$s: $value';
+            }
+            return '$s: $s';
+          })
+          .join(', ');
       impl.writeln('''  @override
   ${methodSignature(row)} async {
     await _router.push<void>($alias.$name($args));

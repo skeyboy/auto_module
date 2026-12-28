@@ -20,7 +20,7 @@ dart pub add dev:gx_builder dev:build_runner
 - `user_detail.gx.dart` 独立导入源文件和 `package:gx_runtime/gx_runtime.dart`，导出 `void registerGxUserDetail(GxRegistry registry, GxServices services)`。注册后可 `await openUserDetail(registry, id: 42)` 或 `await invokeUserRefresh(registry, force: true)`。helper 返回 `Future<Object?>`，名称为 open/invoke + PascalCase(module) + PascalCase(name)。
 - `user_detail.gx.json` 是数组，每项含 id、kind（route/action）、guards、params（名称到类型字符串）、required（必传名称数组）；route 另有 path 和 external。
 
-入口只接受命名参数，支持 int/String/bool、可空形式、required 及以上类型的常量默认值。页面可选 key 被忽略。路径中的 `:id` 等动态段须对应非空参数。类型不支持或未解析时构建报错。
+入口只接受命名参数，支持 int/String/bool、公开枚举、显式分隔的字符串列表与基础类型常量默认值。页面可选 key 被忽略。路径中的 `:id` 等动态段须对应非空参数。类型不支持或未解析时构建报错。
 
 开发验证：先在 packages/runtime/gx_annotations 目录，再在本目录依次执行 `dart pub get --offline`、`dart analyze`、`dart test`。离线需要本机已有依赖缓存。集成测试使用临时业务包和最小运行时替身，实际执行 build_runner、运行生成代码并验证错误输入。
 

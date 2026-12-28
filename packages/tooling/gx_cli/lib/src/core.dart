@@ -13,6 +13,7 @@ void routerSource(
 ) {
   final imports = StringBuffer();
   var needsKey = false;
+  var needsCollection = false;
   final roots = <String>[];
   for (final m in group) {
     final pages = p.join(pr.source(m['id']), 'pages');
@@ -22,12 +23,22 @@ void routerSource(
       if (file.path.endsWith('.gx.dart') || file.path.endsWith('.g.dart'))
         continue;
       final text = file.readAsStringSync();
+      needsCollection |=
+          RegExp(r'\bList\s*<\s*String\s*>').hasMatch(text) &&
+          text.contains('separators:');
       needsKey |=
           text.contains('super.key') &&
           (text.contains('@PathParam') || text.contains('@QueryParam'));
       imports.writeln(
         "import '${p.relative(file.path, from: p.join(dir, 'lib')).replaceAll('\\', '/')}';",
       );
+    }
+  }
+  if (needsCollection) {
+    final file = p.join(dir, 'pubspec.yaml');
+    if (readMap(file)['dependencies']['collection'] == null) {
+      if (check) throw StateError('Missing collection dependency: $file');
+      update(file, ['dependencies', 'collection'], '^1.19.1');
     }
   }
   final path = p.join(dir, 'lib/gx_routes.dart');
@@ -37,7 +48,7 @@ void routerSource(
   }
   generated(path, '''$marker
 import 'package:auto_route/auto_route.dart';
-${needsKey ? "import 'package:flutter/widgets.dart' show Key;" : ''}
+${needsCollection ? "import 'package:collection/collection.dart' show ListEquality;\n" : ''}${needsKey ? "import 'package:flutter/widgets.dart' show Key;" : ''}
 $imports
 part 'gx_routes.gr.dart';
 @AutoRouterConfig(replaceInRouteName: 'Page,Route', generateForDir: ${jsonEncode(roots)})
@@ -46,6 +57,18 @@ class GxFeatureRouter extends RootStackRouter {
   List<AutoRoute> get routes => const [];
 }
 ''', check);
+}
+
+String adapterPath(Project pr, Map row) {
+  final adapter = row['adapter'];
+  if (adapter is! String ||
+      !RegExp(
+        r'^(?:[a-zA-Z0-9_]+/)*[a-zA-Z0-9_]+\.gx\.dart$',
+      ).hasMatch(adapter))
+    throw FormatException('Invalid generated adapter for ${row['id']}');
+  return pr.single
+      ? adapter
+      : 'package:${pr.package((row['id'] as String).split('.').first)}/$adapter';
 }
 
 void hostCore(
@@ -152,8 +175,15 @@ Future<void> configureGx(GetIt locator) async {
       final label = jsonEncode(labels[id]).replaceAll(r'$', r'\$');
       tabEntries[id] = "GxTab('$id',$label,'${row['path']}',$alias.$name.page)";
     } else {
+      var page = '$alias.$name.page';
+      if (row['enums'] != null || row['separators'] != null) {
+        final codec = 'adapter_${id.replaceAll('.', '_')}';
+        routeImports.writeln("import '${adapterPath(pr, row)}' as $codec;");
+        page =
+            "$page.copyWith(builder: (data) => $codec.create$target(registry.decodeRoute('$id', {...data.params.rawMap, ...data.queryParams.rawMap})))";
+      }
       routes.writeln(
-        "    AutoRoute(page: $alias.$name.page, path: '${row['path']}', fullMatch: true, guards: [policy('$id')]),",
+        "    AutoRoute(page: $page, path: '${row['path']}', fullMatch: true, guards: [policy('$id')]),",
       );
     }
   }

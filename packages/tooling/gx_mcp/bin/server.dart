@@ -1,8 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'package:dart_mcp/server.dart';
-import 'package:dart_mcp/stdio.dart';
+import 'package:gx_mcp_protocol/gx_mcp_protocol.dart';
 import 'package:gx_cli/gx_cli.dart';
 
 void main(List<String> args) {
@@ -13,21 +12,24 @@ void main(List<String> args) {
     return;
   }
   final root = Directory(Directory(args.first).resolveSymbolicLinksSync());
-  GxServer(
-    stdioChannel(input: stdin, output: stdout),
+  final backend = GxBackend(
     root,
     args.contains('--write'),
     args.contains('--build'),
   );
+  serveMcp(
+    input: stdin,
+    output: stdout,
+    name: 'auto-module',
+    version: '0.2.0',
+    tools: backend.tools,
+  );
 }
 
-base class GxServer extends MCPServer with ToolsSupport {
+class GxBackend {
   final Directory root;
-  bool busy = false;
-  GxServer(super.channel, this.root, bool write, bool build)
-    : super.fromStreamChannel(
-        implementation: Implementation(name: 'auto-module', version: '0.2.0'),
-      ) {
+  final tools = <McpTool>[];
+  GxBackend(this.root, bool write, bool build) {
     expose(
       'gx_modules',
       'List GX modules, targets, dependencies and guards.',
@@ -117,28 +119,16 @@ base class GxServer extends MCPServer with ToolsSupport {
     List<String> Function(Map<String, String>) command,
   ) {
     final keys = [...requiredKeys, ...optional];
-    registerTool(
-      Tool(
+    tools.add(
+      McpTool(
         name: name,
         description: description,
-        inputSchema: Schema.object(
-          properties: {for (final k in keys) k: Schema.string()},
-          required: requiredKeys,
-        ),
-      ),
-      (request) async {
-        CallToolResult result(String s, {bool error = false}) => CallToolResult(
-          isError: error,
-          content: [TextContent(text: s)],
-        );
-        if (busy) return result('Server busy', error: true);
-        busy = true;
-        try {
-          final a = Map<String, String>.from(request.arguments ?? {});
-          if (!a.keys.toSet().containsAll(requiredKeys) ||
-              !keys.toSet().containsAll(a.keys) ||
-              a.values.any((v) => v.startsWith('-') || v.length > 256))
+        requiredKeys: requiredKeys,
+        optionalKeys: optional,
+        invoke: (a) async {
+          if (a.values.any((v) => v.startsWith('-') || v.length > 256)) {
             throw FormatException('Invalid arguments');
+          }
           final args = command(a);
           for (final k in keys) {
             if (k != 'name' && a.containsKey(k)) args.add('--$k=${a[k]}');
@@ -147,16 +137,14 @@ base class GxServer extends MCPServer with ToolsSupport {
           checkTree(root);
           if (args.isEmpty) {
             final project = Project(root);
-            return result(
-              jsonEncode({
-                for (final app in project.apps)
-                  app: jsonDecode(
-                    File(
-                      '${project.appDir(app)}/gx_manifest.json',
-                    ).readAsStringSync(),
-                  ),
-              }),
-            );
+            return jsonEncode({
+              for (final app in project.apps)
+                app: jsonDecode(
+                  File(
+                    '${project.appDir(app)}/gx_manifest.json',
+                  ).readAsStringSync(),
+                ),
+            });
           }
           final out = StringBuffer();
           await runZoned(
@@ -165,13 +153,9 @@ base class GxServer extends MCPServer with ToolsSupport {
               print: (_, __, ___, s) => out.writeln(s),
             ),
           );
-          return result(out.toString());
-        } catch (e) {
-          return result(e.toString(), error: true);
-        } finally {
-          busy = false;
-        }
-      },
+          return out.toString();
+        },
+      ),
     );
   }
 

@@ -80,6 +80,13 @@ packages:
       relative: true
     source: path
     version: "0.2.0"
+  gx_contract_validator:
+    dependency: transitive
+    description:
+      path: "../packages/tooling/gx_contract_validator"
+      relative: true
+    source: path
+    version: "0.2.0"
   gx_database_tools:
     dependency: transitive
     description:

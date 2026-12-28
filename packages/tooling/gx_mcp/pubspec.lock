@@ -58,7 +58,7 @@ packages:
     source: hosted
     version: "3.0.8"
   dart_mcp:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: dart_mcp
       sha256: "852b51da915d679be8d051e2e3b6c68ed19fe685f1c676bb35272a2d73ceac7a"
@@ -88,6 +88,13 @@ packages:
       relative: true
     source: path
     version: "0.2.0"
+  gx_contract_validator:
+    dependency: transitive
+    description:
+      path: "../gx_contract_validator"
+      relative: true
+    source: path
+    version: "0.2.0"
   gx_database_tools:
     dependency: transitive
     description:
@@ -99,6 +106,13 @@ packages:
     dependency: transitive
     description:
       path: "../gx_legacy"
+      relative: true
+    source: path
+    version: "0.2.0"
+  gx_mcp_protocol:
+    dependency: "direct main"
+    description:
+      path: "../gx_mcp_protocol"
       relative: true
     source: path
     version: "0.2.0"

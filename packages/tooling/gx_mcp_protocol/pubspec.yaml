@@ -1,0 +1,14 @@
+name: gx_mcp_protocol
+description: A pure Dart stdio adapter for Model Context Protocol servers with injectable string-based tools and no GX CLI dependency.
+version: 0.2.0
+publish_to: none
+topics:
+  - mcp
+  - json-rpc
+  - developer-tools
+environment:
+  sdk: ^3.12.0
+dependencies:
+  dart_mcp: ^0.5.2
+dev_dependencies:
+  test: ^1.29.0

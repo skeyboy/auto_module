@@ -90,7 +90,17 @@ ${(await PackageSource.resolve(pr)).dependencies(dir, builder: true)}''');
       throw StateError('Unknown module $mod');
     fresh(
       p.join(pr.source(mod), 'guards', '$id.dart'),
-      '''import 'package:gx_runtime/gx_runtime.dart';
+      opts.flag('object')
+          ? """import 'package:gx_annotations/gx_annotations.dart';
+import 'package:gx_runtime/gx_runtime.dart';
+
+@GxGuard(id: '$id', dependsOn: ${jsonEncode(ids('depends-on'))})
+class ${pascal(id)}Guard implements GxRouteGuard {
+  @override
+  bool check(Map<String,dynamic> args) => false; // Implement policy before enabling.
+}
+"""
+          : '''import 'package:gx_runtime/gx_runtime.dart';
 
 void registerGuard(GxRegistry registry, GxServices services) {
   registry.addGuard('$id', (args) async {
@@ -199,8 +209,16 @@ void registerGuard(GxRegistry registry, GxServices services) {
       throw FormatException('Unknown list parameter');
     final base = '${mod}_$member';
     final type = '${pascal(base)}Page';
+    final guardTypes = ids('guard-type');
+    final guardImports = guardTypes
+        .map((key) => "import '../guards/$key.dart';")
+        .join('\n');
+    final policies = [
+      ...ids('guard').map(dartLiteral),
+      for (final key in guardTypes) '${pascal(key)}Guard',
+    ];
     final common =
-        "module: '$mod', name: '$member', guards: ${jsonEncode(ids('guard'))}${separators.isEmpty ? '' : ', separators: ${dartLiteral(separators)}'}";
+        "module: '$mod', name: '$member', guards: [${policies.join(', ')}]${separators.isEmpty ? '' : ', separators: ${dartLiteral(separators)}'}";
     String field(MapEntry<String, String> e) =>
         (page
             ? (path.split('/').contains(':${e.key}')
@@ -242,10 +260,10 @@ Future<String> ${camel(base)}(${fields.isEmpty ? '' : '{$fields}'}) async => '$n
           label != null && label.trim().isEmpty)
         throw FormatException('Tab/login needs a parameterless page');
       if (login &&
-          (ids('guard').isNotEmpty || strings(module['guards']).isNotEmpty))
+          (policies.isNotEmpty || strings(module['guards']).isNotEmpty))
         throw FormatException('Login route must be public');
     }
-    fresh(file, text);
+    fresh(file, guardImports.isEmpty ? text : '$guardImports\n$text');
     final yaml = p.join(pr.moduleDir(mod), 'module.yaml');
     if (label != null)
       update(yaml, ['tabs'], {...?module['tabs'] as Map?, member: label});

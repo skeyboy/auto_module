@@ -12,6 +12,7 @@ import 'package:gx_database_tools/gx_database_tools.dart';
 import 'package:gx_legacy/gx_legacy.dart';
 import 'package:gx_operations/gx_operations.dart';
 part 'src/plugins.dart';
+part 'src/network.dart';
 part 'src/project.dart';
 part 'src/package_source.dart';
 part 'src/scaffold.dart';
@@ -27,7 +28,10 @@ const usage = '''GX — Flutter application framework
   gx add module <id> [--targets mobile] [--requires session] [--provides session] [--guard auth] [--base /users]
   gx add page <module.name> [--path /users/:id] [--param id:int] [--query 'q:String?'] [--query page:int=1] [--separator 'tags=|'] [--guard auth] [--external] [--tab Label | --login]
   gx add action <module.name> [--param id:int] [--guard auth]
-  gx add guard <id> --module <id> [--depends-on auth]
+  gx add api <module.name> [--path /items]
+  gx add interceptor <module.name> [--order 0]
+  gx add guard <id> --module <id> [--depends-on auth] [--object]
+  gx add page|action <module.name> --guard-type <id> [--guard signed_in]
   gx add database | gx db add table|dao <name> --module <id>
   gx db add column <table> <name:type> | gx db map column <table> <old> --to <new:type>
   gx db diff | gx db migrate create <name> | gx db verify
@@ -95,6 +99,8 @@ Future<void> _execute(List<String> argv, Directory root) async {
       defaultsTo: 'workspace',
       allowed: ['workspace', 'single'],
     )
+    ..addFlag('object', negatable: false)
+    ..addOption('order')
     ..addOption('tab')
     ..addFlag('login', negatable: false)
     ..addOption('base')
@@ -114,6 +120,7 @@ Future<void> _execute(List<String> argv, Directory root) async {
     'query',
     'separator',
     'guard',
+    'guard-type',
     'depends-on',
   ]) {
     parser.addMultiOption(opt, splitCommas: opt != 'separator');
@@ -144,6 +151,9 @@ Future<void> _execute(List<String> argv, Directory root) async {
       for (final app in project.apps) {
         dependency(project.appDir(app), name, p.join(root.path, 'database'));
       }
+    case ['add', final kind, final name]
+        when kind == 'api' || kind == 'interceptor':
+      await _networkFeature(Project(root), kind, name, opts);
     case ['add', final kind, final name]:
       await scaffold(Project(root), kind, name, opts);
     case ['generate']:

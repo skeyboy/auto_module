@@ -1,0 +1,10 @@
+[
+  {
+    "kind": "guard",
+    "id": "order_access",
+    "target": "OrderAccessGuard",
+    "dependsOn": [
+      "signed_in"
+    ]
+  }
+]

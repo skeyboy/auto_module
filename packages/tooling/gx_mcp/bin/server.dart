@@ -67,6 +67,27 @@ class GxBackend {
     );
     if (write) {
       expose(
+        'gx_add_api',
+        'Create an annotated Retrofit interface. name is module.resource.',
+        ['name'],
+        ['path'],
+        (a) => ['add', 'api', a['name']!],
+      );
+      expose(
+        'gx_add_interceptor',
+        'Create an ordered Dio interceptor in a module.',
+        ['name'],
+        ['order'],
+        (a) => ['add', 'interceptor', a['name']!],
+      );
+      expose(
+        'gx_add_object_guard',
+        'Create a deny-by-default typed guard.',
+        ['name', 'module'],
+        ['depends-on'],
+        (a) => ['add', 'guard', a['name']!, '--object'],
+      );
+      expose(
         'gx_add_module',
         'Create a module. targets is mobile or desktop; omit for all.',
         ['name'],
@@ -77,7 +98,7 @@ class GxBackend {
         'gx_add_page',
         'Create an internal page. name is module.page. param is id:int, query is q:String?.',
         ['name'],
-        ['path', 'param', 'query', 'guard', 'tab'],
+        ['path', 'param', 'query', 'guard', 'guard-type', 'tab'],
         (a) => ['add', 'page', a['name']!],
       );
       expose(
@@ -91,7 +112,7 @@ class GxBackend {
         'gx_add_action',
         'Create an annotated internal module action.',
         ['name'],
-        ['param', 'guard'],
+        ['param', 'guard', 'guard-type'],
         (a) => ['add', 'action', a['name']!],
       );
       expose(

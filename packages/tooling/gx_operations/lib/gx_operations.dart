@@ -153,6 +153,8 @@ const _outputs = {
 };
 const _suffixes = [
   '.gx.dart',
+  '.gxnet.dart',
+  '.gxnet.json',
   '.module.dart',
   '.gx.json',
   '.g.dart',

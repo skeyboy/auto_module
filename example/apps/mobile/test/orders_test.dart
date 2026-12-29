@@ -22,6 +22,7 @@ void main() {
     await tap(find.byKey(const Key('member')));
     expect(find.text('订单 #42'), findsOneWidget);
     expect(find.text('来源：navigator'), findsOneWidget);
+    expect(find.text('Retrofit · GET /orders/42 · 离线响应'), findsOneWidget);
     await tap(find.text('模拟审批'));
     expect(find.text('已拒绝：需要管理员权限'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));

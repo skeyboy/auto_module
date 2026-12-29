@@ -2,6 +2,7 @@ import 'package:example_desktop/gx_app.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:gx_l10n/gx_l10n.dart';
+import 'package:gx_network/gx_network.dart';
 import 'package:gx_routing/gx_routing.dart';
 import 'package:gx_runtime/gx_runtime.dart';
 import 'package:gx_state/gx_state.dart';
@@ -46,6 +47,10 @@ void main() {
   test('failed install keeps borrowed container and can retry', () async {
     final locator = GetIt.asNewInstance();
     addTearDown(locator.reset);
+    final borrowedDio = createGxDio();
+    addTearDown(borrowedDio.close);
+    final original = borrowedDio.interceptors.toList();
+    locator.registerSingleton<Dio>(borrowedDio);
     final shared = ProviderContainer.test();
     final modules = GxModuleContainerRegistry(shared: shared);
     addTearDown(modules.dispose);
@@ -62,11 +67,14 @@ void main() {
         ),
       ),
     );
+    expect(locator<Dio>(), same(borrowedDio));
+    expect(borrowedDio.interceptors, orderedEquals(original));
     expect(locator<ProviderContainer>(), same(shared));
     expect(locator.isRegistered<GxRegistry>(), isFalse);
     expect(locator.isRegistered<GxSession>(), isFalse);
     modules.unregisterModuleContainer('catalog');
     await bootstrapGx(container: locator);
+    expect(borrowedDio.interceptors, hasLength(original.length + 2));
     expect(modules.containerFor('catalog'), isNot(same(shared)));
     expect(modules.containerFor('profile'), same(shared));
   });

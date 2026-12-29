@@ -18,3 +18,7 @@ description: 在 auto_module 生成的 Flutter 项目中添加模块、页面、
 - `guards/<id>.dart` 中直接调用 `registry.addGuard('实际ID', ..., dependsOn: ['signed_in'])`，文件名、字面 ID 要一致。externalGuards 仅用于宿主真实安装的策略。验证器按端检查提供者、名称、路径和依赖环；doctor 不重编译源码。
 - Action 默认不重放。仅白名单幂等无参读取可用 `invokeWithReplay`，登录后检查 pendingAction 并显式确认，拒绝或登出时清理。严禁自动重试审批、退款或订单提交。
 - `gx add state` 后用 GxModuleContainerRegistry 注册独立 ProviderContainer，GxModuleStateScope 包裹子树；区分 borrowed 与 owned，先卸载再释放。模块直接 import 的插件还需在模块 pubspec 声明。
+
+## Retrofit 与类型守卫
+
+先读 `docs/07-retrofit-guards.md`。网络声明放在模块 `network/`；`gx add api shop.items --path /items` 与 `gx add interceptor shop.trace --order 10` 自动启用插件，生成前核对 DTO 和 API 工厂；不要手改 `.g.dart` 或 `.gxnet.*`。对象 Guard 用 `gx add guard owner --module shop --object`，在页面 `guards: ['signed_in', OwnerGuard]` 中直接引用类。验证拒绝分支、前置依赖、旧 `registerGuard` 与同一实例不重复安装。禁止在测试发送真实凭据；从框架根运行 `./tool/network_check.sh`、`./example/check.sh`。

@@ -8,6 +8,10 @@ Flutter 模块化工程基座。`gx create` 和 `gx migrate` 都会配置 **get_
 
 `tooling/` 仅供开发工具使用；`runtime/` 为项目默认依赖；`builders/` 为开发依赖；`plugins/` 按需安装。执行 `./tool/release.sh` 查看发布预检和依赖顺序。
 
+## 网络与对象守卫
+
+[Retrofit 接口、拦截器与 Guard 迁移](docs/07-retrofit-guards.md)：使用 `gx add api`、`gx add interceptor`、`gx add guard --object` 和 `gx generate`。保留旧 Dio 工厂与字符串 Guard。
+
 ## 可运行示例
 
 [订单实验室](example/README.md) 使用 CLI 创建的双端 Workspace，包含跨模块筛选、登录回跳、角色审批、只读操作确认、模块状态隔离和语言切换，并提供契约错误与启动回滚测试。首次运行 `./tool/bootstrap.sh`，随后 `./example/check.sh` 可重新生成并验证两端。

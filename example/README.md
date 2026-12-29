@@ -54,6 +54,10 @@ python3 check_contracts.py
 - 移动端还检查非法枚举、错误页码、重复 query、未开放外链和过期确认对象。桌面端在隔离容器中制造重复注册，确认启动失败后宿主容器仍可用，再次启动成功。
 - 从框架根运行 `./tool/parameter_check.sh` 在全新单包项目中复测参数与安装事务。`dart tool/catalog_test.dart` 和 `python3 tool/mcp_smoke.py "$PWD/example"` 分别验证包清单和实际 MCP 入口。
 
+## Retrofit 与对象 Guard
+
+`profile/lib/network` 中的 Retrofit 订单接口由 build_runner 生成；订单详情页显示 `Retrofit · GET /orders/42 · 离线响应`，管理员点击审批触发 POST。`ProfileTraceInterceptor` 从 GetIt 注入 ProfileFeature，先写特征头；`ProfileFixtureInterceptor` 在本地验证请求并返回数据，无需真实后端。`OrderAccessGuard` 与字符串 `signed_in` / `role_admin` 混用，拒绝非正数订单 ID。`catalog.refresh` 继续走旧 `registerGuard`。移动端 `test/network_test.dart` 验证注入、异常和卸载。不要手改 `.g.dart`、`.gxnet.dart`、`.gxnet.json`。
+
 ## 维护约定
 
 - 编辑模块的 `module.yaml`、页面、Action 和应用测试。生成入口、清单、`*.gx.*`、`*.gr.dart`、`*.config.dart`、`*.module.dart` 与 Navigator 契约不手改。

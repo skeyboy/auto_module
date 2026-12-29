@@ -13,12 +13,16 @@ import 'package:example_module_catalog/pages/catalog_home.gx.dart' as m2;
 import 'package:example_module_catalog/pages/catalog_lab.gx.dart' as m3;
 import 'package:example_module_catalog/actions/catalog_refresh.gx.dart' as m4;
 import 'package:example_module_profile/services.dart' as m5;
-import 'package:example_module_profile/pages/profile_account.gx.dart' as m6;
-import 'package:example_module_profile/pages/profile_filter.gx.dart' as m7;
-import 'package:example_module_profile/pages/profile_login.gx.dart' as m8;
-import 'package:example_module_profile/pages/profile_order.gx.dart' as m9;
-import 'package:example_module_profile/actions/profile_approve.gx.dart' as m10;
+import 'package:example_module_profile/guards/order_access.gx.dart' as m6;
+import 'package:example_module_profile/pages/profile_account.gx.dart' as m7;
+import 'package:example_module_profile/pages/profile_filter.gx.dart' as m8;
+import 'package:example_module_profile/pages/profile_login.gx.dart' as m9;
+import 'package:example_module_profile/pages/profile_order.gx.dart' as m10;
+import 'package:example_module_profile/actions/profile_approve.gx.dart' as m11;
 
+import 'package:example_module_profile/network/profile_fixture_interceptor.gxnet.dart' as net0;
+import 'package:example_module_profile/network/profile_orders_api.gxnet.dart' as net1;
+import 'package:example_module_profile/network/profile_trace_interceptor.gxnet.dart' as net2;
 import 'package:material_ui/material_ui.dart' show MaterialApp;
 import 'package:gx_core/gx_core.dart' show AuthTokenStore;
 import 'package:gx_network/gx_network.dart' as gx_network;
@@ -81,7 +85,13 @@ Future<GxAppRouter> _initializeGx(GetIt locator, Widget? home) async {
       dispose: (value) => value.dispose(),
     );
   }
+  net1.registerProfileOrdersApi(locator);
   await configureGx(locator);
+  final detach = gx_network.installGxInterceptors(locator<gx_network.Dio>(), [
+    net2.createProfileTraceInterceptor(locator),
+    net0.createProfileFixtureInterceptor(locator),
+  ]);
+  locator.registerSingleton<void Function()>(detach,instanceName:'gx.network.detach',dispose:(remove)=>remove());
   installModules([
     GxModule(id: "catalog", requires: [], provides: [], install: (services, registry) {
       m0.installServices(services);
@@ -92,11 +102,12 @@ Future<GxAppRouter> _initializeGx(GetIt locator, Widget? home) async {
     }),
     GxModule(id: "profile", requires: [], provides: [], install: (services, registry) {
       m5.installServices(services);
-      m6.registerGxProfileAccount(registry, services);
-      m7.registerGxProfileFilter(registry, services);
-      m8.registerGxProfileLogin(registry, services);
-      m9.registerGxProfileOrder(registry, services);
-      m10.registerGxProfileApprove(registry, services);
+      m6.registerOrderAccessGuard(registry, services);
+      m7.registerGxProfileAccount(registry, services);
+      m8.registerGxProfileFilter(registry, services);
+      m9.registerGxProfileLogin(registry, services);
+      m10.registerGxProfileOrder(registry, services);
+      m11.registerGxProfileApprove(registry, services);
     }),
   ], services, registry);
   return router;

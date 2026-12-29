@@ -99,6 +99,8 @@ void main() {
             for (final name in [
               'a.g.dart',
               'a.gx.json',
+              'api.gxnet.json',
+              'api.gxnet.dart',
               'gx_routes.gr.dart',
               'gx_manifest.json',
               '.git/x.dart',

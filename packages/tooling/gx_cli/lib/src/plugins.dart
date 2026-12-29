@@ -24,6 +24,7 @@ Future<void> addPlugin(Project pr, String name) async {
     update(p.join(pr.root.path, 'gx.yaml'), ['plugins'], names);
     pr.config['plugins'] = names;
   }
+  if (name == 'network') await _prepareNetwork(pr, false);
 }
 
 String pluginImports(Project pr) {

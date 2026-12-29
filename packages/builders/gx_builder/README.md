@@ -22,6 +22,12 @@ dart pub add dev:gx_builder dev:build_runner
 
 入口只接受命名参数，支持 int/String/bool、公开枚举、显式分隔的字符串列表与基础类型常量默认值。页面可选 key 被忽略。路径中的 `:id` 等动态段须对应非空参数。类型不支持或未解析时构建报错。
 
-开发验证：先在 packages/runtime/gx_annotations 目录，再在本目录依次执行 `dart pub get --offline`、`dart analyze`、`dart test`。离线需要本机已有依赖缓存。集成测试使用临时业务包和最小运行时替身，实际执行 build_runner、运行生成代码并验证错误输入。
+开发验证：先在 packages/runtime/gx_annotations 目录，再在本目录依次执行 `dart pub get --offline`、`dart analyze`、`dart test`。离线需要本机已有依赖缓存。集成测试使用临时业务包和真实 GX 运行时，实际执行 build_runner、运行生成代码并验证错误输入。
 
 See the **Example** tab for a standalone walkthrough.
+
+## Network and guard adapters
+
+`@RestApi()` interfaces in a GX module's `network/` directory use `retrofit_generator` for the client and `gx_network_builder` for `.gxnet.dart` and `.gxnet.json` bindings. Add `gx_network`, `get_it`, `dio`, `retrofit` and the dev dependency `retrofit_generator`. Prefer `gx add api shop.items` in a GX project. `@GxInterceptor(order: 10)` marks a concrete Dio Interceptor. Required constructor dependencies come from GetIt. Generated adapters do not overwrite existing bindings.
+
+A guard type in `guards: ['signed_in', OrderGuard]` must be public and concrete with `bool`, `Future<bool>` or `FutureOr<bool>` returned from `check(Map<String,dynamic> args)`. Put the class under `guards/` and use `@GxGuard` or implement `GxRouteGuard`. Its own library emits the registration once; page metadata contains IDs only. Keep legacy `registerGuard` files separate. Unlike page declarations, guard records are not navigation endpoints.

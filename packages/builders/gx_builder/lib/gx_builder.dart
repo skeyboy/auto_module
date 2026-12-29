@@ -22,7 +22,29 @@ class _GxBuilder implements Builder {
         !await step.resolver.isLibrary(input))
       return;
     final library = await step.inputLibrary;
+    // A legacy guard library may contain helpers named *Guard. Its explicit
+    // registration is authoritative; never silently replace it by discovery.
+    if (input.path.contains('/guards/') &&
+        library.topLevelFunctions.any((f) => f.name == 'registerGuard')) {
+      for (final cls in library.classes) {
+        for (final annotation in cls.metadata.annotations) {
+          final type = annotation.computeConstantValue()?.type?.element;
+          if (type?.name == 'GxGuard' &&
+              type?.library?.uri.toString() ==
+                  'package:gx_annotations/gx_annotations.dart') {
+            throw StateError(
+              '${input.path}: separate @GxGuard from legacy registerGuard',
+            );
+          }
+        }
+      }
+      return;
+    }
     final entries = <_Entry>[];
+    final guards = [
+      for (final cls in library.classes)
+        if (_Guard.discover(cls) case final guard?) guard,
+    ];
     final imports = <String, String>{};
     final helpers = <String>{};
     for (final element in <Element>[
@@ -35,6 +57,9 @@ class _GxBuilder implements Builder {
         if (type?.library?.uri.toString() !=
             'package:gx_annotations/gx_annotations.dart')
           continue;
+        if (type?.name == 'GxGuard' && element is! ClassElement) {
+          throw StateError('GxGuard requires a class');
+        }
         if (type?.name != 'GxRoute' && type?.name != 'GxAction') continue;
         final entry = _Entry(
           element,
@@ -49,23 +74,28 @@ class _GxBuilder implements Builder {
         entries.add(entry);
       }
     }
-    if (entries.isEmpty) return;
+    if (entries.isEmpty && guards.isEmpty) return;
     final file = input.path.split('/').last;
     final suffix = _pascal(file.substring(0, file.length - 5));
+    final installer = entries.isEmpty
+        ? ''
+        : '''
+void registerGx$suffix(GxRegistry registry, GxServices services) {
+${entries.map((e) => e.registration).join('\n')}
+}
+''';
     final code =
         '''// GENERATED CODE - DO NOT MODIFY BY HAND.
 import 'package:gx_runtime/gx_runtime.dart';
 import ${_literal(Uri.encodeComponent(file))} as source;
 ${imports.entries.map((e) => 'import ${_literal(e.key)} as ${e.value};\n').join()}
-void registerGx$suffix(GxRegistry registry, GxServices services) {
-${entries.map((e) => e.registration).join('\n')}
-}
-
+${guards.map((g) => g.registration).join('\n')}$installer
 ${entries.where((e) => e.route && (e.enums.isNotEmpty || e.separators.isNotEmpty)).map((e) => '${e.factory}\n').join()}${entries.map((e) => e.client).join('\n')}
 ''';
-    final json = const JsonEncoder.withIndent(
-      '  ',
-    ).convert([for (final e in entries) e.metadata]);
+    final json = const JsonEncoder.withIndent('  ').convert([
+      for (final e in entries) e.metadata,
+      for (final g in guards) g.metadata,
+    ]);
     await step.writeAsString(
       input.changeExtension('.gx.dart'),
       '${code.trimRight()}\n',
@@ -80,6 +110,139 @@ String _pascal(String value) => value
     .where((s) => s.isNotEmpty)
     .map((s) => s[0].toUpperCase() + s.substring(1))
     .join();
+
+bool _validCheck(ClassElement cls) {
+  final method = cls.lookUpMethod(name: 'check', library: cls.library);
+  if (method == null ||
+      method.isStatic ||
+      method.isAbstract ||
+      method.typeParameters.isNotEmpty ||
+      method.formalParameters.length != 1)
+    return false;
+  final param = method.formalParameters.single;
+  final args = param.type;
+  if (!param.isRequiredPositional ||
+      args is! InterfaceType ||
+      !args.isDartCoreMap ||
+      args.nullabilitySuffix != NullabilitySuffix.none ||
+      !args.typeArguments.first.isDartCoreString ||
+      args.typeArguments.first.nullabilitySuffix != NullabilitySuffix.none ||
+      args.typeArguments.last is! DynamicType)
+    return false;
+  var result = method.returnType;
+  if (result is InterfaceType &&
+      result.nullabilitySuffix == NullabilitySuffix.none &&
+      (result.isDartAsyncFuture || result.isDartAsyncFutureOr)) {
+    result = result.typeArguments.single;
+  }
+  return result.isDartCoreBool &&
+      result.nullabilitySuffix == NullabilitySuffix.none;
+}
+
+String _guardId(String name) => name
+    .replaceFirst(RegExp(r'Guard$'), '')
+    .replaceAllMapped(RegExp(r'([A-Z]+)([A-Z][a-z])'), (m) => '${m[1]}_${m[2]}')
+    .replaceAllMapped(RegExp(r'([a-z0-9])([A-Z])'), (m) => '${m[1]}_${m[2]}')
+    .toLowerCase();
+
+class _Guard {
+  _Guard(this.target, this.id, this.dependsOn, this.arguments);
+  final String target, id;
+  final List<String> dependsOn, arguments;
+
+  static String reference(DartObject value, String owner) {
+    final legacy = value.toStringValue();
+    if (legacy != null) return legacy;
+    final type = value.toTypeValue();
+    final cls = type?.element;
+    if (cls is ClassElement &&
+        type?.nullabilitySuffix == NullabilitySuffix.none) {
+      final guard = discover(cls);
+      if (guard != null) return guard.id;
+    }
+    throw StateError(
+      '$owner: invalid guard $value; expected a string, @GxGuard class, GxRouteGuard implementation or *Guard with check(Map<String, dynamic>)',
+    );
+  }
+
+  // Discovery is local to the defining library, never driven by page count.
+  static _Guard? discover(ClassElement cls) {
+    final name = cls.displayName;
+    DartObject? annotation;
+    for (final a in cls.metadata.annotations) {
+      final value = a.computeConstantValue();
+      final type = value?.type?.element;
+      if (type?.name == 'GxGuard' &&
+          type?.library?.uri.toString() ==
+              'package:gx_annotations/gx_annotations.dart') {
+        if (annotation != null) throw StateError('$name: duplicate GxGuard');
+        annotation = value;
+      }
+    }
+    if (annotation == null) {
+      if (cls.isAbstract || cls.isPrivate) return null;
+      final implementsGuard = cls.allSupertypes.any(
+        (t) =>
+            t.element.name == 'GxRouteGuard' &&
+            t.element.library.uri.toString() ==
+                'package:gx_runtime/gx_runtime.dart',
+      );
+      if (!implementsGuard && !(name.endsWith('Guard') && _validCheck(cls)))
+        return null;
+    }
+    if (cls.isPrivate ||
+        cls.isAbstract ||
+        cls.typeParameters.isNotEmpty ||
+        !_validCheck(cls)) {
+      throw StateError(
+        '$name: expected a public concrete non-generic guard with FutureOr<bool> check(Map<String, dynamic> args)',
+      );
+    }
+    final id = annotation?.getField('id')?.toStringValue() ?? _guardId(name);
+    if (id.trim().isEmpty) throw StateError('$name: empty guard id');
+    final dependencies =
+        annotation?.getField('dependsOn')?.toListValue() ??
+        const <DartObject>[];
+    final ctor = cls.unnamedConstructor;
+    if (ctor == null)
+      throw StateError('$name: guard requires an unnamed constructor');
+    final arguments = <String>[];
+    for (final p in ctor.formalParameters.where((p) => p.isRequired)) {
+      if (p.type is! InterfaceType ||
+          p.type.nullabilitySuffix != NullabilitySuffix.none ||
+          p.isPrivate) {
+        throw StateError(
+          '$name: unsupported guard dependency ${p.displayName} (${p.type})',
+        );
+      }
+      // Contextual inference resolves the exact type, even for prefixed imports.
+      arguments.add('${p.isNamed ? '${p.displayName}: ' : ''}locator.get()');
+    }
+    return _Guard(name, id, [
+      for (final dep in dependencies) dep.toStringValue()!,
+    ], arguments);
+  }
+
+  Map<String, Object> get metadata => {
+    'kind': 'guard',
+    'id': id,
+    'target': target,
+    'dependsOn': dependsOn,
+  };
+
+  String get registration =>
+      '''
+void register$target(GxRegistry registry, GxServices services) {
+  final locator = services.locator;
+  registry.addGuard(${_literal(id)}, (args) {
+    if (!locator.isRegistered<source.$target>()) {
+      services.register<source.$target>(source.$target(${arguments.join(', ')}));
+    }
+    return locator.get<source.$target>().check(args);
+  }, dependsOn: const <String>${_literal(dependsOn)});
+}
+''';
+}
 
 class _Param {
   _Param(
@@ -173,7 +336,7 @@ class _Entry {
     helper = '${route ? 'open' : 'invoke'}${_pascal(module)}${_pascal(name)}';
     guards = [
       for (final g in value.getField('guards')!.toListValue()!)
-        g.toStringValue()!,
+        _Guard.reference(g, id),
     ];
     if (element.isPrivate || _pascal(module).isEmpty || _pascal(name).isEmpty)
       throw StateError('$id: invalid name or private target $target');

@@ -30,3 +30,16 @@ For an existing application, preview with `gx init --adopt --dry-run`, then `gx 
 The generated Flutter template uses `material_ui`. Development was tested on Dart 3.14 and Flutter 3.50. For a source checkout run `./tool/bootstrap.sh` from the repository root and use `bin/gx`. Hosted templates require the matching runtime and builder packages to be published first.
 
 See the **Example** tab for a standalone walkthrough.
+
+## Retrofit and guard scaffolding
+
+```sh
+gx add api catalog.items --path /items
+gx add interceptor catalog.trace --order 10
+gx add guard owner --module catalog --object --depends-on signed_in
+gx add page catalog.protected --guard-type owner
+gx generate
+gx doctor --check
+```
+
+Run inside a GX project with a catalog module. Implement the guard before enabling access; the scaffold denies by default. Neither adding the network plugin nor generating an interface rewrites existing Dio calls.

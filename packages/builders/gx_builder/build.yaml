@@ -5,3 +5,14 @@ builders:
     build_extensions: {'.dart': ['.gx.dart', '.gx.json']}
     auto_apply: dependents
     build_to: source
+  gx_network_builder:
+    import: 'package:gx_builder/gx_network_builder.dart'
+    builder_factories: ['gxNetworkBuilder']
+    build_extensions: {'.dart': ['.gxnet.dart', '.gxnet.json']}
+    auto_apply: dependents
+    build_to: source
+    defaults:
+      generate_for:
+        - lib/network/**.dart
+        - lib/modules/**/network/**.dart
+        - lib/gx_modules/**/network/**.dart

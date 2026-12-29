@@ -21,3 +21,7 @@ Call `validateGraph` to check prerequisites before building. For each target, pa
 Use one file per guard. In the top-level `registerGuard` function call `registry.addGuard('filename', callback, dependsOn: const ['signed_in'])` directly on the first parameter. Only literal IDs and literal dependency lists are checked; helper calls, branches and computed registrations do not prove a guard exists. `signed_in`, `role_*` and `permission_*` are reserved.
 
 动态或宿主提供的守卫可在 `module.yaml` 中声明 `externalGuards: [custom]`，仅对选中该模块的目标生效；`gx.yaml` 同名列表对所有目标生效。外部声明不是注册代码，使用者负责运行时安装；验证器不推断外部守卫的依赖。字面注册的 ID 必须与文件名一致，依赖必须是字符串字面量列表。
+
+## Class guards
+
+Pass generated IDs and prerequisites in `objectGuards`, keyed by module ID. IDs must be unique across class guards and legacy `registerGuard` functions. The existing built-in, dependency and cycle rules apply to both formats.

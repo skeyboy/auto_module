@@ -33,3 +33,21 @@ Future<bool> refresh({bool force = false}) async => force;
 路由默认 external=false；两种注解默认 guards 为空。仅公开页面类的无名构造函数及公开顶层函数可作为入口。运行 `dart run build_runner build` 生成独立适配器。
 
 See the **Example** tab for a standalone walkthrough.
+
+## Typed guards
+
+```dart
+@GxGuard(id: 'positive_id', dependsOn: ['signed_in'])
+class PositiveIdGuard {
+  bool check(Map<String, dynamic> args) => (args['id'] as int) > 0;
+}
+
+@GxRoute(module: 'user', name: 'detail', path: '/users/:id',
+    guards: ['signed_in', PositiveIdGuard])
+class GuardedDetailPage {
+  const GuardedDetailPage({required this.id});
+  final int id;
+}
+```
+
+Pass a Dart type, not a constructed instance. Strings remain IDs. Code inspecting the raw annotation should now accept `List<Object>`; the generated manifest still contains string IDs.

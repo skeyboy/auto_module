@@ -27,6 +27,14 @@ class _GuardGraph {
   final dynamicFiles = <String>{};
   final files = <String>{};
 
+  void addObject(String name, List<String> deps) {
+    if (!files.add(name)) throw StateError('Duplicate guard $name');
+    if (name.trim().isEmpty || deps.any((e) => e.trim().isEmpty))
+      throw StateError('Invalid guard $name');
+    dependencies[name] = List.unmodifiable(deps);
+    needed.addAll(deps);
+  }
+
   void read(String name, String source) {
     if (!files.add(name)) throw StateError('Duplicate guard $name');
     final result = parseString(content: source, throwIfDiagnostics: false);

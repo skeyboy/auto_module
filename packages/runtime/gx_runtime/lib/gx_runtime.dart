@@ -4,6 +4,11 @@ import 'package:get_it/get_it.dart';
 part 'src/parameters.dart';
 part 'src/bootstrap.dart';
 
+/// A synchronous or asynchronous route/action authorization check.
+abstract interface class GxRouteGuard {
+  FutureOr<bool> check(Map<String, dynamic> args);
+}
+
 /// A typed service facade backed by the host locator or an isolated GetIt instance.
 class GxServices {
   GxServices([GetIt? locator]) : locator = locator ?? GetIt.asNewInstance();

@@ -61,6 +61,8 @@ final class ContractValidator {
     List<Map<String, dynamic>> modules, {
     required Map<String, List<Map<String, dynamic>>> endpoints,
     Map<String, List<({String name, String source})>> guards = const {},
+    Map<String, List<({String id, List<String> dependsOn})>> objectGuards =
+        const {},
     Iterable<String> externalGuards = const [],
   }) {
     final selected = validateGraph(modules);
@@ -76,6 +78,11 @@ final class ContractValidator {
       for (final file
           in guards[owner] ?? const <({String name, String source})>[]) {
         graph.read(file.name, file.source);
+      }
+      for (final guard
+          in objectGuards[owner] ??
+              const <({String id, List<String> dependsOn})>[]) {
+        graph.addObject(guard.id, guard.dependsOn);
       }
       for (final row in endpoints[owner] ?? const <Map<String, dynamic>>[]) {
         final key = row['id'];

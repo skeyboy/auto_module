@@ -1,5 +1,29 @@
 import 'package:dio/dio.dart';
 export 'package:dio/dio.dart';
+export 'retrofit.dart' hide Headers;
+
+/// Marks a Dio interceptor for discovery and ordering by a generator.
+final class GxInterceptor {
+  const GxInterceptor({this.order = 0});
+
+  final int order;
+}
+
+/// Appends absent instances in caller order and returns an idempotent disposer.
+/// Already installed instances remain owned by their original installer.
+void Function() installGxInterceptors(Dio dio, List<Interceptor> interceptors) {
+  final chain = dio.interceptors;
+  final seen = Set<Interceptor>.identity()..addAll(chain);
+  final added = interceptors.where(seen.add).toList();
+  chain.addAll(added);
+  return () {
+    for (final interceptor in added) {
+      final index = chain.indexWhere((item) => identical(item, interceptor));
+      if (index >= 0) chain.removeAt(index);
+    }
+    added.clear();
+  };
+}
 
 /// Supplies the latest access token without prescribing how it is stored.
 abstract interface class GxTokenSource {

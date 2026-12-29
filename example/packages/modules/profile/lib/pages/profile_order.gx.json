@@ -6,7 +6,8 @@
     "path": "/orders/:id",
     "external": true,
     "guards": [
-      "signed_in"
+      "signed_in",
+      "order_access"
     ],
     "params": {
       "id": "int",

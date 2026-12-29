@@ -28,4 +28,6 @@ jobs:
             (cd "packages/$pkg" && flutter test --no-pub)
           done
       - run: ./tool/parameter_check.sh
+      - run: ./tool/network_check.sh
+      - run: cd packages/plugins/gx_network && dart test
       - run: ./example/check.sh

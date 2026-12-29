@@ -20,7 +20,7 @@ gx-mcp /absolute/path/to/project
 
 Configure this command in your MCP client; stdout is reserved for protocol messages. `gx_modules`, `gx_routes`, `gx_doctor`, `gx_migration_plan` and `gx_conversion_plan` are read-only. Run `gx generate` first for current route metadata.
 
-- `--write` adds module, page, login, guard and action scaffolding.
+- `--write` adds module, page, login, legacy and object guard, action, Retrofit interface and interceptor scaffolding.
 - `--build` separately enables `gx_generate`, which **executes project build code**. Grant it only to trusted checkouts.
 
 No tool performs a database migration or publishes packages. Use separate server instances for different projects.

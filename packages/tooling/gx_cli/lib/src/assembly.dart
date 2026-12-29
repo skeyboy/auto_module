@@ -30,38 +30,58 @@ List<Map<String, dynamic>> validateGraph(List<Map<String, dynamic>> modules) =>
 /// Collect a module's builder output once, regardless of its target count.
 class _ModuleOutput {
   final guards = <({String name, String source})>[];
+  final objectGuards = <({String id, List<String> dependsOn})>[];
   final registrations = <({String path, String function})>[];
   final endpoints = <Map<String, dynamic>>[];
 
   _ModuleOutput(String src) {
     String relative(String path) =>
         p.relative(path, from: src).replaceAll('\\', '/');
-    for (final guard in files(p.join(src, 'guards'), '.dart')) {
-      final name = identifier(p.basenameWithoutExtension(guard.path));
-      guards.add((name: name, source: guard.readAsStringSync()));
-      registrations.add((
-        path: relative(guard.path),
-        function: 'registerGuard',
-      ));
-    }
-    for (final folder in ['pages', 'actions']) {
+    for (final folder in ['guards', 'pages', 'actions']) {
       for (final source in files(p.join(src, folder), '.dart')) {
-        if (source.path.endsWith('.gx.dart') || source.path.endsWith('.g.dart'))
-          continue;
+        if (_generatedDart(source.path)) continue;
         final base = p.withoutExtension(source.path);
         final meta = File('$base.gx.json');
-        if (!meta.existsSync() || !File('$base.gx.dart').existsSync()) {
+        if (folder == 'guards' && !meta.existsSync()) {
+          final name = identifier(p.basename(base));
+          guards.add((name: name, source: source.readAsStringSync()));
+          registrations.add((
+            path: relative(source.path),
+            function: 'registerGuard',
+          ));
+          continue;
+        }
+        if (!meta.existsSync() || !File('$base.gx.dart').existsSync())
           throw StateError('Missing GX outputs for ${source.path}');
-        }
-        registrations.add((
-          path: '${relative(base)}.gx.dart',
-          function: 'registerGx${pascal(p.basename(base))}',
-        ));
         final rows = jsonDecode(meta.readAsStringSync());
-        if (rows is! List || rows.any((row) => row is! Map<String, dynamic>)) {
-          throw FormatException('Invalid GX metadata: ${meta.path}');
+        if (rows is! List ||
+            rows.isEmpty ||
+            rows.any((r) => r is! Map<String, dynamic>))
+          throw FormatException('Invalid metadata: ${meta.path}');
+        final path = '${relative(base)}.gx.dart';
+        var hasEndpoints = false;
+        for (final row in rows.cast<Map<String, dynamic>>()) {
+          if (row['kind'] == 'guard') {
+            final String target = row['target'];
+            if (!RegExp(r'^[A-Za-z][A-Za-z0-9_]*$').hasMatch(target))
+              throw FormatException('Invalid guard class: $target');
+            objectGuards.add((
+              id: row['id'] as String,
+              dependsOn: strings(row['dependsOn'] ?? []),
+            ));
+            registrations.add((path: path, function: 'register$target'));
+          } else {
+            if (folder == 'guards')
+              throw StateError('Unexpected endpoint in ${source.path}');
+            endpoints.add(row);
+            hasEndpoints = true;
+          }
         }
-        endpoints.addAll(rows.cast<Map<String, dynamic>>());
+        if (hasEndpoints)
+          registrations.add((
+            path: path,
+            function: 'registerGx${pascal(p.basename(base))}',
+          ));
       }
     }
   }
@@ -89,6 +109,7 @@ Future<void> assemble(
   // Builds need package stubs and AutoRoute inputs, not generated contracts.
   Future<void> prepare() async {
     await prepareContracts(pr, modules, check);
+    await _prepareNetwork(pr, check);
     if (pr.single) {
       routerSource(pr, pr.root.path, modules, check);
     } else {
@@ -124,6 +145,9 @@ Future<void> assemble(
         target.value,
         endpoints: outputs.map((id, output) => MapEntry(id, output.endpoints)),
         guards: outputs.map((id, output) => MapEntry(id, output.guards)),
+        objectGuards: outputs.map(
+          (id, output) => MapEntry(id, output.objectGuards),
+        ),
         externalGuards: strings(pr.config['externalGuards'] ?? []),
       ),
   };
@@ -132,14 +156,16 @@ Future<void> assemble(
   for (final app in pr.apps) {
     final (:manifest, :builtins, modules: selected) = plans[app]!;
     final imports = StringBuffer(), body = StringBuffer();
-    var i = 0;
+    final aliases = <String, String>{};
     for (final m in selected) {
       final String id = m['id'];
       final prefix = modulePrefix(pr, id);
       String use(String rel) {
-        final key = 'm${i++}';
-        imports.writeln("import '$prefix/$rel' as $key;");
-        return key;
+        return aliases.putIfAbsent('$prefix/$rel', () {
+          final key = 'm${aliases.length}';
+          imports.writeln("import '$prefix/$rel' as $key;");
+          return key;
+        });
       }
 
       final services = use('services.dart');
@@ -159,6 +185,7 @@ Future<void> assemble(
       }
       body.writeln('    }),');
     }
+    final network = _wireNetwork(pr, selected);
     final dir = pr.appDir(app);
     hostCore(pr, app, selected, manifest, check);
     navigatorSource(pr, dir, manifest, check);
@@ -172,7 +199,7 @@ import 'gx_navigators.dart';
 import 'gx_di.dart';
 import 'gx_router.dart';
 $imports
-${pluginImports(pr)}
+${network.imports}${pluginImports(pr)}
 ${pluginWrapper(pr)}
 Future<GxAppRouter> bootstrapGx({GetIt? container, Widget? home}) async {
   final locator = container ?? GetIt.I;
@@ -193,7 +220,8 @@ Future<GxAppRouter> _initializeGx(GetIt locator, Widget? home) async {
   registerNavigators(locator,router);
   locator.registerSingleton<GxRegistry>(registry);
 ${pluginSetup(pr)}
-  await configureGx(locator);
+${network.before}  await configureGx(locator);
+${network.after}
   installModules([
 $body  ], services, registry);
   return router;

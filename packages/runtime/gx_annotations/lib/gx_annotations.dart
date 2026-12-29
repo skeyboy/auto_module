@@ -12,7 +12,9 @@ final class GxRoute {
   final String name;
   final String path;
   final bool external;
-  final List<String> guards;
+
+  /// Ordered guard IDs and/or guard class literals.
+  final List<Object> guards;
 
   /// One explicit delimiter per List<String> parameter, keyed by parameter name.
   final Map<String, String> separators;
@@ -28,8 +30,18 @@ final class GxAction {
   });
   final String module;
   final String name;
-  final List<String> guards;
+
+  /// Ordered guard IDs and/or guard class literals.
+  final List<Object> guards;
 
   /// One explicit delimiter per List<String> parameter, keyed by parameter name.
   final Map<String, String> separators;
+}
+
+/// Declares a guard with an optional ID and ordered prerequisites.
+/// By default, OrderHistoryGuard becomes `order_history`.
+final class GxGuard {
+  const GxGuard({this.id, this.dependsOn = const []});
+  final String? id;
+  final List<String> dependsOn;
 }

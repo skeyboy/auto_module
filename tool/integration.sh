@@ -14,9 +14,13 @@ cd demo_shop
 "$gx" add page user.detail --path '/users/:id' --param id:int --query 'source:String?' --external
 "$gx" add action user.refresh --guard auth
 "$gx" add module admin --targets desktop --guard auth
-"$gx" add page admin.dashboard
+"$gx" add page admin.dashboard --flat
 "$gx" generate
 "$gx" doctor --check
+for ext in dart gx.dart gx.json; do
+  test -f "packages/modules/user/lib/pages/detail/user_detail.$ext"
+  test -f "packages/modules/admin/lib/pages/admin_dashboard.$ext"
+done
 ! grep -q 'admin' apps/mobile/pubspec.yaml || exit 1
 grep -q 'admin.dashboard' apps/desktop/gx_manifest.json
 cp apps/mobile/gx_manifest.json "$work/baseline.json"
@@ -29,7 +33,7 @@ import 'package:get_it/get_it.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:demo_shop_module_user/services.dart';
 import 'package:demo_shop_mobile/gx_app.dart';
-import 'package:demo_shop_module_user/pages/user_detail.dart';
+import 'package:demo_shop_module_user/pages/detail/user_detail.dart';
 void main() {
   test('URL, arguments, auth and target isolation', () async {
     final router = await bootstrapGx();

@@ -209,9 +209,30 @@ void registerGuard(GxRegistry registry, GxServices services) {
       throw FormatException('Unknown list parameter');
     final base = '${mod}_$member';
     final type = '${pascal(base)}Page';
+    final src = pr.source(mod);
+    final pages = p.join(src, 'pages');
+    final folder = page
+        ? (opts.flag('flat') ? pages : p.join(pages, member))
+        : p.join(src, 'actions');
+    if (page) {
+      for (final dir in {pages, folder}) {
+        if (FileSystemEntity.isLinkSync(dir)) {
+          throw StateError('Refusing linked page directory: $dir');
+        }
+      }
+      for (final existing in files(pages, '$base.dart')) {
+        if (p.basename(existing.path) == '$base.dart') {
+          throw StateError('Page $name already exists: ${existing.path}');
+        }
+      }
+    }
+    final file = p.join(folder, '$base.dart');
+    final guardDir = p
+        .relative(p.join(src, 'guards'), from: folder)
+        .replaceAll('\\', '/');
     final guardTypes = ids('guard-type');
     final guardImports = guardTypes
-        .map((key) => "import '../guards/$key.dart';")
+        .map((key) => "import '$guardDir/$key.dart';")
         .join('\n');
     final policies = [
       ...ids('guard').map(dartLiteral),
@@ -246,11 +267,6 @@ ${params.entries.map((e) => '  final ${e.value} ${e.key};').join('\n')}
 @GxAction($common)
 Future<String> ${camel(base)}(${fields.isEmpty ? '' : '{$fields}'}) async => '$name';
 ''';
-    final file = p.join(
-      pr.source(mod),
-      page ? 'pages' : 'actions',
-      '$base.dart',
-    );
     final label = opts.option('tab');
     final login = opts.flag('login');
     if (label != null || login) {

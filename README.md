@@ -12,6 +12,10 @@ Flutter 模块化工程基座。`gx create` 和 `gx migrate` 都会配置 **get_
 
 [Retrofit 接口、拦截器与 Guard 迁移](docs/07-retrofit-guards.md)：使用 `gx add api`、`gx add interceptor`、`gx add guard --object` 和 `gx generate`。保留旧 Dio 工厂与字符串 Guard。
 
+## 页面文件布局
+
+`gx add page shop.detail` 默认创建 `pages/detail/shop_detail.dart`。若希望直接放在 `pages/` 下，使用 `gx add page shop.list --flat`。执行 `gx generate` 后，每个页面的 `.gx.dart` 和 `.gx.json` 均与源码同目录；模块级路由、DI 和宿主清单保持原位置。新旧布局可混用，已有页面不搬迁，页面类名、路由 ID 与 URL 不变。
+
 ## 可运行示例
 
 [订单实验室](example/README.md) 使用 CLI 创建的双端 Workspace，包含跨模块筛选、登录回跳、角色审批、只读操作确认、模块状态隔离和语言切换，并提供契约错误与启动回滚测试。首次运行 `./tool/bootstrap.sh`，随后 `./example/check.sh` 可重新生成并验证两端。

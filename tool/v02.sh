@@ -25,7 +25,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:get_it/get_it.dart';
 import 'package:example_store_contracts/example_store_contracts.dart';
 import 'package:gx_routing/gx_routing.dart';
-import 'package:example_store_module_profile/pages/profile_order.dart';
+import 'package:example_store_module_profile/pages/order/profile_order.dart';
 import 'package:example_store_${target}/gx_app.dart';
 void main() {
   testWidgets('guarded tabs and cross-module continuation', (tester) async {

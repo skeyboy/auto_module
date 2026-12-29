@@ -1,9 +1,12 @@
 library;
 
 import 'dart:convert';
+
 import 'package:gx_contract_validator/gx_contract_validator.dart' as contracts;
+
 import 'dart:io';
 import 'dart:isolate';
+
 import 'package:args/args.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
@@ -26,7 +29,8 @@ const usage = '''GX — Flutter application framework
   gx create <name> [--layout single|workspace] [--apps mobile,desktop]
   gx init --adopt [--dry-run] [--offline]  (alias: gx migrate)
   gx add module <id> [--targets mobile] [--requires session] [--provides session] [--guard auth] [--base /users]
-  gx add page <module.name> [--path /users/:id] [--param id:int] [--query 'q:String?'] [--query page:int=1] [--separator 'tags=|'] [--guard auth] [--external] [--tab Label | --login]
+  gx add page <module.name> [--flat] [--path /users/:id] [--param id:int] [--query 'q:String?'] [--query page:int=1] [--separator 'tags=|'] [--guard auth] [--external] [--tab Label | --login]
+    Default: pages/<name>/<module>_<name>.dart; --flat: pages/<module>_<name>.dart
   gx add action <module.name> [--param id:int] [--guard auth]
   gx add api <module.name> [--path /items]
   gx add interceptor <module.name> [--order 0]
@@ -99,6 +103,7 @@ Future<void> _execute(List<String> argv, Directory root) async {
       defaultsTo: 'workspace',
       allowed: ['workspace', 'single'],
     )
+    ..addFlag('flat', negatable: false)
     ..addFlag('object', negatable: false)
     ..addOption('order')
     ..addOption('tab')
@@ -131,6 +136,12 @@ Future<void> _execute(List<String> argv, Directory root) async {
     return;
   }
   final opts = parser.parse(argv);
+  if (opts.flag('flat') &&
+      !(opts.rest.length == 3 &&
+          opts.rest[0] == 'add' &&
+          opts.rest[1] == 'page')) {
+    throw FormatException('--flat is only supported by gx add page');
+  }
   final offline =
       opts.flag('offline') || Platform.environment['GX_OFFLINE'] == '1';
   switch (opts.rest) {

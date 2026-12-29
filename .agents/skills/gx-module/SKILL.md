@@ -12,6 +12,10 @@ description: 在 auto_module 生成的 Flutter 项目中添加模块、页面、
 
 跨模块使用生成的 `<name>_contracts` 接口和 GetIt，不导入其他业务模块实现。使用 `--tab 标签` 时确保同端至少两个 Tab 且首个公开；用 `--login` 指定唯一登录页，按业务选择 signed_in、role_x 或 permission_x。确认登录成功再更新 GxSession；测试登录取消、注销、撤权和仅一次回跳。不要自动重放写操作。
 
+## 页面目录
+
+默认 `gx add page shop.detail` 创建 `pages/detail/shop_detail.dart`，显式 `--flat` 才用 `pages/shop_detail.dart`。MCP `gx_add_page` 的 `flat` 使用字符串 `"true"`。旧页面不搬迁；先查找已有页面，避免跨布局重复创建。`.gx.dart`、`.gx.json` 与源文件同目录，Guard 导入由 CLI 按深度生成。
+
 ## 参数、Guard 与状态
 
 - `gx add page shop.filter --query page:int=1 --query 'tags:List<String>?' --separator 'tags=|'`。枚举在页面源码定义，参数名和 @QueryParam 一致。对比缺省、错误类型、非法枚举、重复键及两种导航方式。路径必须必填且非空，列表只放 query；不把任意对象塞入 URL。

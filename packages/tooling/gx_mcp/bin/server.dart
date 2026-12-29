@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:gx_mcp_protocol/gx_mcp_protocol.dart';
 import 'package:gx_cli/gx_cli.dart';
 
@@ -96,9 +97,9 @@ class GxBackend {
       );
       expose(
         'gx_add_page',
-        'Create an internal page. name is module.page. param is id:int, query is q:String?.',
+        'Create an internal page in its own folder. Pass flat as string true to place it directly in pages/.',
         ['name'],
-        ['path', 'param', 'query', 'guard', 'guard-type', 'tab'],
+        ['path', 'param', 'query', 'guard', 'guard-type', 'tab', 'flat'],
         (a) => ['add', 'page', a['name']!],
       );
       expose(
@@ -152,7 +153,14 @@ class GxBackend {
           }
           final args = command(a);
           for (final k in keys) {
-            if (k != 'name' && a.containsKey(k)) args.add('--$k=${a[k]}');
+            if (k == 'flat' && a.containsKey(k)) {
+              final flat = bool.tryParse(a[k]!);
+              if (flat == null)
+                throw FormatException('flat must be true or false');
+              if (flat) args.add('--flat');
+            } else if (k != 'name' && a.containsKey(k)) {
+              args.add('--$k=${a[k]}');
+            }
           }
           // Reject linked project trees. No client-selected paths or raw shell commands.
           checkTree(root);
@@ -161,9 +169,8 @@ class GxBackend {
             return jsonEncode({
               for (final app in project.apps)
                 app: jsonDecode(
-                  File(
-                    '${project.appDir(app)}/gx_manifest.json',
-                  ).readAsStringSync(),
+                  File('${project.appDir(app)}/gx_manifest.json')
+                      .readAsStringSync(),
                 ),
             });
           }

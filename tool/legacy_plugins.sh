@@ -59,7 +59,7 @@ flutter analyze --no-pub
 flutter test --no-pub
 cp lib/gx_routes.dart ../routes.dart
 cp gx_manifest.json ../manifest.json
-"$gx" add page legacy.conflict --path /details
+"$gx" add page legacy.conflict --flat --path /details
 if "$gx" generate; then exit 1; fi
 cmp ../routes.dart lib/gx_routes.dart
 cmp ../manifest.json gx_manifest.json

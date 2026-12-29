@@ -14,9 +14,14 @@ if grep -Eq 'gx_network|retrofit' pubspec.yaml; then exit 1; fi
 "$gx" add guard legacy --module shop
 "$gx" add guard access --module shop --object --depends-on signed_in
 "$gx" add page shop.detail --path '/items/:id' --param id:int --guard signed_in --guard-type access
+"$gx" add page shop.about --flat --guard-type access
 "$gx" add action shop.check --guard legacy
 "$gx" generate
 "$gx" doctor --check
+for ext in dart gx.dart gx.json; do
+  test -f "lib/modules/shop/pages/detail/shop_detail.$ext"
+  test -f "lib/modules/shop/pages/shop_about.$ext"
+done
 mkdir -p test
 cat >test/net_test.dart <<'DART'
 import 'package:flutter_test/flutter_test.dart';

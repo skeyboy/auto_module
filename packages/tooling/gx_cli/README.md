@@ -12,6 +12,10 @@ Flutter SDK and Dart ^3.12.0. For the hosted release:
 dart pub global activate gx_cli
 ```
 
+## Page layout
+
+`gx add page catalog.detail` creates `pages/detail/catalog_detail.dart` under the module source root. `gx add page catalog.list --flat` writes `pages/catalog_list.dart` instead. Run `gx generate` to build `.gx.dart` and `.gx.json` beside the Dart source. The shared AutoRoute and DI outputs remain module-wide. Both layouts coexist, with no relocation of existing pages or change to route names. A page cannot be created again by switching layouts.
+
 ## Everyday commands
 
 ```sh

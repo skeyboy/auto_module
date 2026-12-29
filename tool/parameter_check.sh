@@ -15,7 +15,7 @@ python3 - <<'PY'
 from pathlib import Path
 service=Path('lib/modules/shop/services.dart');source=service.read_text();assert 'installServices(GxServices services) {}' in source
 service.write_text(source.replace('installServices(GxServices services) {}',"installServices(GxServices services) { if(services.locator.isRegistered<int>()) throw StateError('installer'); }"))
-p=Path('lib/modules/shop/pages/shop_filter.dart');s=p.read_text();assert 'super.key' in s
+p=Path('lib/modules/shop/pages/filter/shop_filter.dart');s=p.read_text();assert 'super.key' in s
 s=s.replace('@RoutePage()', 'enum Status { draft, active }\n@RoutePage()').replace('super.key,',"super.key, @QueryParam('status') this.status,").replace('  @override','  final Status? status;\n  @override');p.write_text(s)
 PY
 "$gx" generate
@@ -26,7 +26,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:param_demo/gx_app.dart';
-import 'package:param_demo/modules/shop/pages/shop_filter.dart';
+import 'package:param_demo/modules/shop/pages/filter/shop_filter.dart';
 import 'package:param_demo_contracts/param_demo_contracts.dart';
 void main(){
   test('failed module installation can retry in the host container',() async {

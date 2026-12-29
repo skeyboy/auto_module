@@ -71,7 +71,7 @@ class OwnerGuard implements GxRouteGuard {
 
 未显式指定 ID 时按类名去掉 `Guard` 后缀并转为 snake_case。优先使用宿主或 Injectable 注册的实例，否则生成器按需通过 GetIt 解析必要的构造参数。类须公开、非抽象、非泛型，并提供无名构造函数和 `bool` / `Future<bool>` / `FutureOr<bool> check(Map<String, dynamic> args)`。旧 `registerGuard` 与对象声明分文件放置。
 
-放在模块 `guards/owner.dart`，页面导入该类后使用 `@GxRoute(module: 'shop', name: 'detail', path: '/items/:id', guards: ['signed_in', OwnerGuard])`。`@GxAction` 也允许类型与旧字符串混用。使用 Dart 的类型字面量 `OwnerGuard`，不是 `'OwnerGuard'` 或 `OwnerGuard()`。`--guard-type owner` 是脚手架约定，生成 `../guards/owner.dart` 导入与 `OwnerGuard` 引用。`--guard owner` 仍是字符串 ID；不传 `--object` 的 `gx add guard` 仍生成旧 `registerGuard`。两者共用 ID、依赖环和保留名称检查。登录、角色规则、拒绝默认值与 Action 重放规则不变。
+放在模块 `guards/owner.dart`，页面导入该类后使用 `@GxRoute(module: 'shop', name: 'detail', path: '/items/:id', guards: ['signed_in', OwnerGuard])`。`@GxAction` 也允许类型与旧字符串混用。使用 Dart 的类型字面量 `OwnerGuard`，不是 `'OwnerGuard'` 或 `OwnerGuard()`。`--guard-type owner` 是脚手架约定，默认页面导入 `../../guards/owner.dart`，`--flat` 页面和 Action 导入 `../guards/owner.dart`，并引用 `OwnerGuard`。`--guard owner` 仍是字符串 ID；不传 `--object` 的 `gx add guard` 仍生成旧 `registerGuard`。两者共用 ID、依赖环和保留名称检查。登录、角色规则、拒绝默认值与 Action 重放规则不变。
 
 ## 离线复测
 

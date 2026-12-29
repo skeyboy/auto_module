@@ -34,6 +34,40 @@ void main() {
       throwsA(isA<FileSystemException>()),
     );
   });
+
+  test('nested and flat pages coexist without duplicating IDs', () async {
+    await gx(['add', 'module', 'user']);
+    await gx(['add', 'guard', 'owner', '--module', 'user', '--object']);
+    await gx(['add', 'page', 'user.order_detail', '--guard-type', 'owner']);
+    await gx([
+      'add',
+      'page',
+      'user.profile',
+      '--guard-type',
+      'owner',
+      '--flat',
+    ]);
+    final dir = '${root.path}/lib/modules/user/pages';
+    final nested = File('$dir/order_detail/user_order_detail.dart');
+    final flat = File('$dir/user_profile.dart');
+    expect(
+      nested.readAsStringSync(),
+      contains("import '../../guards/owner.dart';"),
+    );
+    expect(flat.readAsStringSync(), contains("import '../guards/owner.dart';"));
+    expect(nested.readAsStringSync(), contains('class UserOrderDetailPage'));
+    await expectLater(gx(['add', 'page', 'user.profile']), throwsStateError);
+    await expectLater(
+      gx(['add', 'page', 'user.order_detail', '--flat']),
+      throwsStateError,
+    );
+    expect(Directory('$dir/profile').existsSync(), isFalse);
+    expect(File('$dir/user_order_detail.dart').existsSync(), isFalse);
+    await expectLater(
+      gx(['add', 'action', 'user.refresh', '--flat']),
+      throwsFormatException,
+    );
+  });
   test('cyclic capabilities fail before build', () async {
     await gx(['add', 'module', 'one', '--provides', 'a', '--requires', 'b']);
     await gx(['add', 'module', 'two', '--provides', 'b', '--requires', 'a']);

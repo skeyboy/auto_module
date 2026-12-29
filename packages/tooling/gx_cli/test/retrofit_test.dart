@@ -78,7 +78,7 @@ void main() {
       contains('class OwnerGuard'),
     );
     final page = file(
-      'lib/modules/shop/pages/shop_detail.dart',
+      'lib/modules/shop/pages/detail/shop_detail.dart',
     ).readAsStringSync();
     expect(page, contains('OwnerGuard'));
     expect(page, contains('legacy'));
